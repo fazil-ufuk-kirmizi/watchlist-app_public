@@ -1097,6 +1097,11 @@
     font-weight: 400;
   }
 
+  .result-info .result-source {
+    margin-left: 6px;
+    opacity: 0.75;
+  }
+
   .result-info .result-added {
     color: var(--primary);
     font-size: 11px;
@@ -2620,7 +2625,7 @@
         </div>
         <div class="settings-divider"></div>
         <h4 id="apiSectionTitle">OMDb API anahtarı</h4>
-        <p id="apiSectionDesc">Poster ve arama için ücretsiz bir OMDb anahtarı gerekli (omdbapi.com/apikey.aspx). Anahtar hesabına bağlı saklanır ve giriş yaptığın her cihazda otomatik gelir.</p>
+        <p id="apiSectionDesc">Film araması, IMDb puanları ve posterler için ücretsiz bir OMDb anahtarı gerekli (omdbapi.com/apikey.aspx). Anahtar hesabına bağlı saklanır ve giriş yaptığın her cihazda otomatik gelir.</p>
         <div class="row">
           <input type="text" id="apiKeyInput" placeholder="OMDb API anahtarın">
         </div>
@@ -2734,9 +2739,11 @@
 
 <script>
 const API_URL = "https://www.omdbapi.com/";
+const TVMAZE_URL = "https://api.tvmaze.com";
 
-const APP_VERSION = "1.6.0";
+const APP_VERSION = "1.7.0";
 const APP_CHANGELOG = [
+  { version: "1.7.0", notes: "TVmaze added as a second source for series: search shows its results next to OMDb's, and listed series that OMDb does not know are matched there automatically." },
   { version: "1.6.0", notes: "Series in progress have their own Continue Watching section, and the lists can be sorted by date added, IMDb rating, personal rating, year, runtime or title." },
   { version: "1.5.0", notes: "Series data is refreshed periodically so new seasons and episodes appear; GitHub backup now includes a full JSON file that can be restored; watch-later lists show the most recently added titles first." },
   { version: "1.4.0", notes: "Refined Liquid Glass aesthetic, enhanced splash & login experience, password visibility toggle, and improved card visual hierarchy." },
@@ -2882,22 +2889,23 @@ const STRINGS = {
     episodesBadge: (n) => `${n} bölüm`,
     removeTitle: "Listeden kaldır",
     alreadyAdded: "Listende ✓",
+    sourceLabel: "Kaynak",
     deleteConfirm: (title) => `"${title}" listeden kaldırılsın mı?`,
     deletedToast: (title) => `"${title}" kaldırıldı.`,
     langSectionTitle: "Dil",
     apiSectionTitle: "OMDb API anahtarı",
-    apiSectionDesc: "Poster ve arama için ücretsiz bir OMDb anahtarı gerekli (omdbapi.com/apikey.aspx). Anahtar hesabına bağlı saklanır ve giriş yaptığın her cihazda otomatik gelir.",
+    apiSectionDesc: "Film araması, IMDb puanları ve posterler için ücretsiz bir OMDb anahtarı gerekli (omdbapi.com/apikey.aspx). Anahtar hesabına bağlı saklanır ve giriş yaptığın her cihazda otomatik gelir.",
     apiKeyPlaceholder: "OMDb API anahtarın",
-    noApiKey: "OMDb API anahtarı eksik. Poster ve arama için Ayarlar menüsünden anahtarını ekle.",
+    noApiKey: "OMDb API anahtarı eksik, yalnızca diziler aranabiliyor. Film araması için Ayarlar menüsünden anahtarını ekle.",
     save: "Kaydet",
     apiKeySaved: "API anahtarı kaydedildi.",
-    limitReached: "OMDb API anahtarlarının günlük limiti doldu. Poster/arama geçici olarak duraklatıldı. Ayarlar menüsünden kendi anahtarını ekleyebilirsin.",
+    limitReached: "OMDb API anahtarlarının günlük limiti doldu. Film araması ve posterler geçici olarak duraklatıldı, dizi araması sürüyor. Ayarlar menüsünden kendi anahtarını ekleyebilirsin.",
     addConfirm: (title, year) => `"${title}" (${year}) listene eklensin mi?`,
     addedToast: (title) => `"${title}" listene eklendi.`,
     csvImportedToast: (added, skipped) => `${added} yeni yapım eklendi${skipped ? `, ${skipped} zaten listede olduğu için atlandı` : ""}.`,
     couldNotReach: (msg) => `OMDb API'sine ulaşılamadı: ${msg}`,
     couldNotLoadDetails: "Bu yapımın detayları yüklenemedi.",
-    seriesNotFound: "Bu dizi OMDb'de bulunamadı, bölüm verisi kullanılamıyor.",
+    seriesNotFound: "Bu dizi OMDb'de ve TVmaze'de bulunamadı, bölüm verisi kullanılamıyor.",
     season: (n) => `Sezon ${n}`,
     labelMarkSeason: "Tüm sezonu izlendi olarak işaretle",
     loadingEpisodes: "Bölümler yükleniyor...",
@@ -3038,22 +3046,23 @@ const STRINGS = {
     episodesBadge: (n) => `${n} episodes`,
     removeTitle: "Remove from list",
     alreadyAdded: "In your list ✓",
+    sourceLabel: "Source",
     deleteConfirm: (title) => `Remove "${title}" from your list?`,
     deletedToast: (title) => `"${title}" removed.`,
     langSectionTitle: "Language",
     apiSectionTitle: "OMDb API key",
-    apiSectionDesc: "A free OMDb key is required for posters and search (omdbapi.com/apikey.aspx). The key is stored with your account and is available on every device you sign in on.",
+    apiSectionDesc: "A free OMDb key is required for movie search, IMDb ratings and posters (omdbapi.com/apikey.aspx). The key is stored with your account and is available on every device you sign in on.",
     apiKeyPlaceholder: "Your OMDb API key",
-    noApiKey: "OMDb API key is missing. Add your key from the settings menu to enable posters and search.",
+    noApiKey: "OMDb API key is missing, so only series can be searched. Add your key from the settings menu to search movies.",
     save: "Save",
     apiKeySaved: "API key saved.",
-    limitReached: "All OMDb API keys have hit their daily limit. Poster lookups and search are paused. Add your own key from the settings menu.",
+    limitReached: "All OMDb API keys have hit their daily limit. Movie search and poster lookups are paused; series search still works. Add your own key from the settings menu.",
     addConfirm: (title, year) => `Add "${title}" (${year}) to your list?`,
     addedToast: (title) => `"${title}" added to your list.`,
     csvImportedToast: (added, skipped) => `${added} new titles added${skipped ? `, ${skipped} skipped (already in your list)` : ""}.`,
     couldNotReach: (msg) => `Could not reach OMDb API: ${msg}`,
     couldNotLoadDetails: "Could not load details for this title.",
-    seriesNotFound: "Could not find this series on OMDb, episode data is unavailable.",
+    seriesNotFound: "Could not find this series on OMDb or TVmaze, episode data is unavailable.",
     season: (n) => `Season ${n}`,
     labelMarkSeason: "Mark entire season as watched",
     loadingEpisodes: "Loading episodes...",
@@ -3263,10 +3272,12 @@ function customSlug(item) {
 
 function canonicalId(item) {
   if (item.imdbID) return `imdb-${item.imdbID}`;
+  if (item.tvmazeID) return `tvmaze-${item.tvmazeID}`;
   return `custom-${item.type || "item"}-${customSlug(item)}`;
 }
 
 function itemKey(item) {
+  if (item.tvmazeID && !item.imdbID) return `tvmaze:${item.tvmazeID}`;
   return item.imdbID ? `imdb:${item.imdbID}` : `t:${item.type}:${(item.title || "").toLowerCase()}`;
 }
 
@@ -3375,7 +3386,7 @@ function loadItems() {
 const updatedAtBaseline = new WeakMap();
 
 function contentSignature(item) {
-  const { updatedAt, seasonCache, notFound, totalEpisodes, seriesCheckedAt, ...rest } = item;
+  const { updatedAt, seasonCache, notFound, totalEpisodes, seriesCheckedAt, tvmazeChecked, ...rest } = item;
   return stableStringify(item.custom ? { ...rest, totalEpisodes } : rest);
 }
 
@@ -4350,7 +4361,7 @@ function resetOmdbState() {
     }
   }
   if (clearedAny) saveCache();
-  items.forEach(i => { if (i.notFound && !i.custom) delete i.notFound; });
+  items.forEach(i => { if (i.notFound && !i.custom) { delete i.notFound; delete i.tvmazeChecked; } });
 }
 
 async function syncApiKeyFromCloud() {
@@ -4437,6 +4448,119 @@ async function omdbFetch(params) {
   }
   handleOMDbLimit();
   return { Response: "False" };
+}
+
+function hasOnlineId(item) {
+  return !!(item.imdbID || item.tvmazeID);
+}
+
+function canFetchEpisodes(item) {
+  return !!item.tvmazeID || !omdbLimitReached;
+}
+
+// Returns null when TVmaze is unreachable or has no answer; it must never block OMDb.
+async function tvmazeGet(path) {
+  try {
+    const response = await fetch(TVMAZE_URL + path, { signal: AbortSignal.timeout(6000) });
+    return response.ok ? await response.json() : null;
+  } catch (err) {
+    return null;
+  }
+}
+
+function tvmazeYear(show) {
+  const from = (show.premiered || "").slice(0, 4);
+  if (!from) return "";
+  if (show.status !== "Ended") return `${from}–`;
+  const to = (show.ended || "").slice(0, 4);
+  return to && to !== from ? `${from}–${to}` : from;
+}
+
+// Converts TVmaze episodes to the shape OMDb uses, keyed by season.
+function tvmazeSeasons(episodes) {
+  const bySeason = {};
+  episodes.forEach(ep => {
+    if (!ep.number) return;
+    (bySeason[ep.season] = bySeason[ep.season] || []).push({
+      Title: ep.name || "",
+      Released: ep.airdate || "N/A",
+      Episode: String(ep.number),
+      imdbRating: "N/A"
+    });
+  });
+  // Some shows number seasons by year (2004, 2005...); the app counts them from 1.
+  const seasons = {};
+  Object.keys(bySeason).map(Number).sort((a, b) => a - b)
+    .forEach((season, index) => { seasons[index + 1] = bySeason[season]; });
+  return seasons;
+}
+
+async function fetchTvmazeShow(id) {
+  const show = await tvmazeGet(`/shows/${Number(id)}?embed=episodes`);
+  if (!show || !show._embedded) return null;
+  const seasons = tvmazeSeasons(show._embedded.episodes || []);
+  return { ...show, seasons, totalSeasons: Object.keys(seasons).length || 1 };
+}
+
+async function searchTvmaze(query) {
+  const data = await tvmazeGet(`/search/shows?q=${encodeURIComponent(query)}`);
+  return (Array.isArray(data) ? data : []).map(({ show }) => ({
+    Title: show.name,
+    Year: tvmazeYear(show),
+    Type: "series",
+    Poster: show.image ? show.image.medium : "N/A",
+    imdbID: (show.externals && show.externals.imdb) || undefined,
+    tvmazeID: show.id
+  }));
+}
+
+function tvmazeFields(show) {
+  const plot = new DOMParser().parseFromString(show.summary || "", "text/html").body.textContent.trim();
+  const fields = {
+    year: tvmazeYear(show),
+    plot,
+    genre: (show.genres || []).join(", "),
+    director: "",
+    actors: "",
+    poster: show.image ? show.image.medium : "",
+    runtime: show.averageRuntime || show.runtime || null,
+    tvmazeID: show.id,
+    totalSeasons: show.totalSeasons,
+    totalEpisodes: Object.values(show.seasons).reduce((sum, eps) => sum + eps.length, 0) || undefined,
+    seasonCache: show.seasons,
+    seriesCheckedAt: Date.now()
+  };
+  if (show.externals && show.externals.imdb) fields.imdbID = show.externals.imdb;
+  return fields;
+}
+
+// Links a listed series OMDb does not know, but only on an exact and unambiguous title match.
+async function matchOnTvmaze(item) {
+  const { cleaned, year } = cleanTitle(item.title);
+  const wantedYear = String(item.year || year || "").slice(0, 4);
+  const data = await tvmazeGet(`/search/shows?q=${encodeURIComponent(cleaned)}`);
+  if (!Array.isArray(data)) return false;
+  const matches = data.map(d => d.show).filter(show =>
+    searchTitleKey(show.name) === searchTitleKey(cleaned) &&
+    (!wantedYear || !show.premiered || show.premiered.slice(0, 4) === wantedYear));
+  const show = matches.length === 1 ? await fetchTvmazeShow(matches[0].id) : null;
+  if (matches.length === 1 && !show) return false;
+  item.tvmazeChecked = true;
+  if (show) {
+    Object.assign(item, tvmazeFields(show));
+    delete item.notFound;
+    if (!item.watchedEpisodes) item.watchedEpisodes = {};
+  }
+  saveItems();
+  return !!show;
+}
+
+async function fetchSeason(item, season) {
+  if (!item.tvmazeID) return omdbFetch({ i: item.imdbID, Season: season });
+  const show = await fetchTvmazeShow(item.tvmazeID);
+  return show && show.seasons[season]
+    ? { Response: "True", Episodes: show.seasons[season] }
+    : { Response: "False" };
 }
 
 function parseRuntime(runtimeStr) {
@@ -4550,7 +4674,7 @@ function isInProgress(item) {
   if (watched === 0) return false;
   const total = typeof item.totalEpisodes === "number" ? item.totalEpisodes : 0;
   if (total > 0 && watched >= total) return false;
-  if (item.custom || !item.imdbID) return total > 0;
+  if (item.custom || !hasOnlineId(item)) return total > 0;
 
   const marked = item.watchedEpisodes || {};
   if (!Object.values(marked).some(list => list.length > 0)) return total > 0;
@@ -4860,7 +4984,7 @@ function getNextEpisodeLabel(item) {
   const total = typeof item.totalEpisodes === "number" ? item.totalEpisodes : 0;
   if (total > 0 && watched >= total) return null;
   if (item.custom) return String(watched + 1);
-  if (!item.imdbID) return null;
+  if (!hasOnlineId(item)) return null;
   const marked = item.watchedEpisodes || {};
   const hasMarked = Object.values(marked).some(list => list.length > 0);
   if (!hasMarked && watched > 0) return "";
@@ -4878,8 +5002,8 @@ function getNextEpisodeLabel(item) {
 async function ensureSeasonCache(item, season) {
   if (!item.seasonCache) item.seasonCache = {};
   if (item.seasonCache[season]) return item.seasonCache[season];
-  if (omdbLimitReached) return null;
-  const data = await omdbFetch({ i: item.imdbID, Season: season });
+  if (!canFetchEpisodes(item)) return null;
+  const data = await fetchSeason(item, season);
   if (data.Response === "False" || !data.Episodes) return null;
   item.seasonCache[season] = data.Episodes;
   return data.Episodes;
@@ -5510,7 +5634,13 @@ async function enrichItemsWithOMDbRun() {
   if (isOMDbInCooldown()) return;
   for (const item of items) {
     if (omdbLimitReached) return;
-    if (item.imdbID || item.notFound || item.custom) continue;
+    if (hasOnlineId(item) || item.custom) continue;
+    if (item.notFound) {
+      if (item.type === "series" && !item.tvmazeChecked && await matchOnTvmaze(item)) {
+        render(document.getElementById("liveSearch").value);
+      }
+      continue;
+    }
     try {
       const data = await fetchOMDbData(item.title, item.type);
       if (omdbLimitReached) return;
@@ -5534,6 +5664,9 @@ async function enrichItemsWithOMDbRun() {
       } else {
         item.notFound = true;
         saveItems();
+        if (item.type === "series" && await matchOnTvmaze(item)) {
+          render(document.getElementById("liveSearch").value);
+        }
       }
     } catch (err) {
       continue;
@@ -5547,8 +5680,8 @@ async function enrichItemsWithOMDbRun() {
 }
 
 async function computeSeriesTotalForItem(item) {
-  if (omdbLimitReached) return;
-  if (item.type !== "series" || !item.imdbID) return;
+  if (!canFetchEpisodes(item)) return;
+  if (item.type !== "series" || !hasOnlineId(item)) return;
   if (typeof item.totalEpisodes === "number") return;
   if (!item.seasonCache) item.seasonCache = {};
 
@@ -5557,9 +5690,9 @@ async function computeSeriesTotalForItem(item) {
   let complete = true;
 
   for (let s = 1; s <= totalSeasons; s++) {
-    if (omdbLimitReached) { complete = false; break; }
+    if (!canFetchEpisodes(item)) { complete = false; break; }
     if (!item.seasonCache[s]) {
-      const data = await omdbFetch({ i: item.imdbID, Season: s });
+      const data = await fetchSeason(item, s);
       if (data.Response === "False" || !data.Episodes) { complete = false; continue; }
       item.seasonCache[s] = data.Episodes;
       saveItems();
@@ -5600,36 +5733,51 @@ function seriesRefreshInterval(item) {
 }
 
 function isSeriesStale(item, interval) {
-  return item.type === "series" && !!item.imdbID && !item.custom &&
+  return item.type === "series" && hasOnlineId(item) && !item.custom &&
     Date.now() - (item.seriesCheckedAt || 0) > interval;
 }
 
-// Returns "changed", "unchanged" or "stopped" (limit, budget or missing data).
-async function refreshSeries(item) {
-  const imdbID = item.imdbID;
+async function fetchOmdbUpdate(item) {
   const request = async (params) => {
     if (omdbLimitReached || !takeRefreshBudget()) return null;
-    const data = await omdbFetch({ i: imdbID, ...params });
+    const data = await omdbFetch({ i: item.imdbID, ...params });
     return omdbLimitReached ? null : data;
   };
 
   const detail = await request({});
-  if (!detail || detail.Response === "False") return "stopped";
+  if (!detail || detail.Response === "False") return null;
 
   const knownSeasons = item.totalSeasons || 1;
   const totalSeasons = Math.max(parseInt(detail.totalSeasons, 10) || 1, knownSeasons);
-  const fetched = {};
+  const seasons = {};
   for (let s = 1; s <= totalSeasons; s++) {
     const cached = item.seasonCache && item.seasonCache[s];
     if (cached && s < knownSeasons) continue;
     const data = await request({ Season: s });
-    if (!data) return "stopped";
-    if (data.Response !== "False" && data.Episodes) fetched[s] = data.Episodes;
+    if (!data) return null;
+    if (data.Response !== "False" && data.Episodes) seasons[s] = data.Episodes;
     await new Promise(r => setTimeout(r, 150));
   }
+  return { year: detail.Year, rating: detail.imdbRating, totalSeasons, seasons };
+}
+
+async function fetchTvmazeUpdate(item) {
+  const show = await fetchTvmazeShow(item.tvmazeID);
+  if (!show) return null;
+  await new Promise(r => setTimeout(r, 600));
+  return { year: tvmazeYear(show), totalSeasons: show.totalSeasons, seasons: show.seasons };
+}
+
+// Returns "changed", "unchanged" or "stopped" (limit, budget or missing data).
+async function refreshSeries(item) {
+  const key = itemKey(item);
+  const knownSeasons = item.totalSeasons || 1;
+  const update = item.tvmazeID ? await fetchTvmazeUpdate(item) : await fetchOmdbUpdate(item);
+  if (!update) return "stopped";
+  const { totalSeasons, seasons: fetched } = update;
 
   // Cloud sync may have replaced the object while the requests were running.
-  const live = items.find(i => i.imdbID === imdbID);
+  const live = items.find(i => itemKey(i) === key);
   if (!live) return "unchanged";
   const userEditPending = updatedAtBaseline.get(live) !== contentSignature(live);
   const before = stableStringify([live.totalSeasons, live.totalEpisodes, live.year, live.rating, live.seasonCache]);
@@ -5640,8 +5788,8 @@ async function refreshSeries(item) {
     if (fetched[s].length >= cached.length) live.seasonCache[s] = fetched[s];
   });
   live.totalSeasons = Math.max(totalSeasons, live.totalSeasons || 1);
-  if (detail.Year && detail.Year !== "N/A") live.year = detail.Year;
-  if (detail.imdbRating && detail.imdbRating !== "N/A") live.rating = detail.imdbRating;
+  if (update.year && update.year !== "N/A") live.year = update.year;
+  if (update.rating && update.rating !== "N/A") live.rating = update.rating;
 
   let sum = 0;
   let complete = true;
@@ -5662,7 +5810,7 @@ async function refreshSeries(item) {
 let seriesRefreshRunning = false;
 
 async function refreshStaleSeries() {
-  if (seriesRefreshRunning || guestMode || omdbLimitReached || isOMDbInCooldown() || !getApiKeys().length) return;
+  if (seriesRefreshRunning || guestMode) return;
   seriesRefreshRunning = true;
   let changed = false;
   try {
@@ -5670,7 +5818,7 @@ async function refreshStaleSeries() {
       .filter(i => isSeriesStale(i, seriesRefreshInterval(i)))
       .sort((a, b) => (a.seriesCheckedAt || 0) - (b.seriesCheckedAt || 0));
     for (const item of stale) {
-      if (omdbLimitReached) break;
+      if (!item.tvmazeID && (omdbLimitReached || isOMDbInCooldown() || !getApiKeys().length)) continue;
       if (await refreshSeries(item) === "changed") changed = true;
     }
   } catch (err) {
@@ -5682,7 +5830,7 @@ async function refreshStaleSeries() {
 }
 
 async function refreshOpenedSeries(item) {
-  if (seriesRefreshRunning || omdbLimitReached || !isSeriesStale(item, DAY_MS)) return;
+  if (seriesRefreshRunning || !canFetchEpisodes(item) || !isSeriesStale(item, DAY_MS)) return;
   seriesRefreshRunning = true;
   try {
     if (await refreshSeries(item) !== "changed") return;
@@ -5726,25 +5874,41 @@ document.getElementById("liveSearch").addEventListener("input", (e) => {
   render(e.target.value);
 });
 
+let searchToken = 0;
+
 async function searchOnline(query) {
   const searchResults = document.getElementById("searchResults");
-  if (!query || omdbLimitReached) {
+  const token = ++searchToken;
+  if (!query) {
     searchResults.classList.remove("active");
     return;
   }
 
-  try {
-    const data = await omdbFetch({ s: query });
+  let omdbError = null;
+  const [omdbData, tvmazeResults] = await Promise.all([
+    omdbLimitReached ? null : omdbFetch({ s: query }).catch(err => { omdbError = err; return null; }),
+    searchTvmaze(query)
+  ]);
+  if (token !== searchToken) return;
 
-    if (data.Response === "False") {
-      searchResults.classList.remove("active");
-      return;
-    }
-
-    renderSearchResults(data.Search);
-  } catch (err) {
-    toast(t("couldNotReach")(err.message), true);
+  const omdbResults = (omdbData && omdbData.Response !== "False" && omdbData.Search) || [];
+  const results = mergeSearchResults(query, omdbResults, tvmazeResults);
+  if (!results.length) {
+    searchResults.classList.remove("active");
+    if (omdbError) toast(t("couldNotReach")(omdbError.message), true);
+    return;
   }
+  renderSearchResults(results);
+}
+
+function mergeSearchResults(query, omdbResults, tvmazeResults) {
+  const sameShow = (a, b) => a.imdbID && b.imdbID
+    ? a.imdbID === b.imdbID
+    : searchTitleKey(a.Title) === searchTitleKey(b.Title) && String(a.Year).slice(0, 4) === String(b.Year).slice(0, 4);
+  const extra = tvmazeResults.filter(r => !omdbResults.some(o => o.Type !== "movie" && sameShow(o, r)));
+  // Exact title matches go first so they are not buried under OMDb's looser results.
+  const isExact = r => searchTitleKey(r.Title) === searchTitleKey(query);
+  return [...extra.filter(isExact), ...omdbResults, ...extra.filter(r => !isExact(r)).slice(0, 5)];
 }
 
 function searchTitleKey(text) {
@@ -5757,6 +5921,7 @@ function findExistingForResult(result) {
   const resultYear = String(result.Year || "").slice(0, 4);
   return items.find(i => {
     if (i.imdbID && result.imdbID) return i.imdbID === result.imdbID;
+    if (i.tvmazeID && result.tvmazeID) return i.tvmazeID === result.tvmazeID;
     if (i.type !== resultType) return false;
     if (searchTitleKey(i.title) !== resultTitle) return false;
     const itemYear = String(i.year || "").slice(0, 4);
@@ -5776,7 +5941,7 @@ function renderSearchResults(results) {
       <img src="${r.Poster !== "N/A" ? escapeHtml(r.Poster) : ""}" onerror="this.style.visibility='hidden'">
       <div class="result-info">
         <div>${escapeHtml(r.Title)}</div>
-        <div class="result-year">${escapeHtml(r.Year)}</div>
+        <div class="result-year">${escapeHtml(r.Year)}${r.tvmazeID ? '<span class="result-source">TVmaze</span>' : ""}</div>
         ${alreadyAdded ? `<div class="result-added">${t('alreadyAdded')}</div>` : ""}
       </div>
     `;
@@ -5785,7 +5950,8 @@ function renderSearchResults(results) {
         toast(t("customDuplicate")(r.Title), true);
         return;
       }
-      selectSearchResult(r.imdbID, r.Title, r.Year);
+      if (r.tvmazeID) selectTvmazeResult(r);
+      else selectSearchResult(r.imdbID, r.Title, r.Year);
     });
     resultsBox.appendChild(row);
   });
@@ -5793,12 +5959,54 @@ function renderSearchResults(results) {
   resultsBox.classList.add("active");
 }
 
-async function selectSearchResult(imdbID, title, year) {
-  const choice = await showChoice(t("addConfirm")(title, year), [
+function askAddStatus(title, year) {
+  return showChoice(t("addConfirm")(title, year), [
     { label: t("statusWatched"), value: "watched" },
     { label: t("statusToWatch"), value: "towatch" },
     { label: t("statusNotWatched"), value: null, variant: "secondary" }
   ]);
+}
+
+async function selectTvmazeResult(result) {
+  const choice = await askAddStatus(result.Title, result.Year);
+  if (!choice) return;
+
+  const show = await fetchTvmazeShow(result.tvmazeID);
+  if (!show) {
+    toast(t("couldNotLoadDetails"), true);
+    return;
+  }
+  // TVmaze has no IMDb ratings; OMDb often knows the ID even when its search misses the title.
+  let rating = "";
+  if (result.imdbID && !omdbLimitReached && getApiKeys().length) {
+    const data = await omdbFetch({ i: result.imdbID }).catch(() => ({}));
+    if (data.imdbRating && data.imdbRating !== "N/A") rating = data.imdbRating;
+  }
+  if (findExistingForResult(result)) {
+    toast(t("customDuplicate")(result.Title), true);
+    return;
+  }
+
+  items.push({
+    title: show.name,
+    ...tvmazeFields(show),
+    rating,
+    episodes: "",
+    type: "series",
+    status: choice,
+    watchedDate: choice === "watched" ? todayIso() : undefined,
+    addedAt: Date.now(),
+    watchedEpisodes: {}
+  });
+  saveItems();
+  document.getElementById("searchInput").value = "";
+  document.getElementById("searchResults").classList.remove("active");
+  render();
+  toast(t("addedToast")(show.name));
+}
+
+async function selectSearchResult(imdbID, title, year) {
+  const choice = await askAddStatus(title, year);
   if (!choice) return;
 
   try {
@@ -5923,7 +6131,7 @@ async function loadSeasonEpisodes(seasonNum) {
   if (!item.seasonCache[seasonNum]) {
     listBox.innerHTML = `<div class="empty">${t("loadingEpisodes")}</div>`;
     if (chartBox) chartBox.innerHTML = "";
-    const data = await omdbFetch({ i: item.imdbID, Season: seasonNum });
+    const data = await fetchSeason(item, seasonNum);
     if (data.Response === "False" || !data.Episodes) {
       listBox.innerHTML = `<div class="empty">${t("seasonLoadError")}</div>`;
       return;
@@ -6053,7 +6261,7 @@ function renderEpisodeRatingChart(episodes, watched) {
     const cx = xFor(currentPoint.num);
     const cy = yFor(currentPoint.rating);
     const flagY = pad.top - 20;
-    const markerKey = `${activeEpisodeItem ? activeEpisodeItem.imdbID : ""}-${activeSeasonNum}`;
+    const markerKey = `${activeEpisodeItem ? activeEpisodeItem.id : ""}-${activeSeasonNum}`;
     const hasPriorPos = markerAnimState.key === markerKey && markerAnimState.x !== null;
     const startX = hasPriorPos ? markerAnimState.x : cx;
     markerNeedsAnim = hasPriorPos && startX !== cx;
@@ -6131,7 +6339,7 @@ function promoteSeriesToWatched(item) {
 function refreshActiveDetails(item) {
   if (activeEpisodeItem !== item) return;
   renderDetailsBody(item);
-  if (item.imdbID) {
+  if (hasOnlineId(item)) {
     renderSeasonTabs();
     loadSeasonEpisodes(activeSeasonNum);
   }
@@ -6189,8 +6397,8 @@ async function maybeAskAboutEarlierEpisodes(item, seasonNum, epNum) {
   if (hasEarlierSeasons) {
     for (let s = 1; s < seasonNum; s++) {
       if (!item.seasonCache[s]) {
-        if (omdbLimitReached) continue;
-        const data = await omdbFetch({ i: item.imdbID, Season: s });
+        if (!canFetchEpisodes(item)) continue;
+        const data = await fetchSeason(item, s);
         if (data.Response === "False" || !data.Episodes) continue;
         item.seasonCache[s] = data.Episodes;
       }
@@ -6257,7 +6465,7 @@ async function openDetailsModal(item, sourceEl) {
       item.actors = "";
     }
     saveItems();
-  } else if (item.type === "series" && !item.imdbID && !item.custom) {
+  } else if (item.type === "series" && !hasOnlineId(item) && !item.custom) {
     const data = await fetchOMDbData(item.title, item.type);
     if (data.Response !== "False" && data.imdbID) {
       item.imdbID = data.imdbID;
@@ -6266,9 +6474,13 @@ async function openDetailsModal(item, sourceEl) {
     }
   }
 
+  if (item.type === "series" && !hasOnlineId(item) && !item.custom && await matchOnTvmaze(item)) {
+    render(document.getElementById("liveSearch").value);
+  }
+
   if (activeDetailsItem !== item) return;
   renderDetailsBody(item);
-  if (item.type === "series" && item.imdbID) {
+  if (item.type === "series" && hasOnlineId(item)) {
     renderSeasonTabs();
     loadSeasonEpisodes(activeSeasonNum);
     await computeSeriesTotalForItem(item);
@@ -6371,7 +6583,8 @@ function renderDetailsBody(item) {
       item.genre ? `<div class="detail-row"><h4>${t("detailsGenre")}</h4><p>${escapeHtml(item.genre)}</p></div>` : "",
       item.director ? `<div class="detail-row"><h4>${t("detailsDirector")}</h4><p>${escapeHtml(item.director)}</p></div>` : "",
       item.actors ? `<div class="detail-row"><h4>${t("detailsActors")}</h4><p>${escapeHtml(item.actors)}</p></div>` : "",
-      item.plot ? `<div class="detail-row"><h4>${t("detailsPlot")}</h4><p>${escapeHtml(item.plot)}</p></div>` : ""
+      item.plot ? `<div class="detail-row"><h4>${t("detailsPlot")}</h4><p>${escapeHtml(item.plot)}</p></div>` : "",
+      item.tvmazeID ? `<div class="detail-row"><h4>${t("sourceLabel")}</h4><p><a href="https://www.tvmaze.com/shows/${Number(item.tvmazeID)}" target="_blank" rel="noopener" style="color:var(--primary)">TVmaze</a></p></div>` : ""
     ].join("");
     infoHtml = rows || `<div class="empty">${t("noDetails")}</div>`;
   }
@@ -6379,7 +6592,7 @@ function renderDetailsBody(item) {
   const episodesHtml = item.type === "series" ? `
     <div class="detail-row">
       <h4>${t("episodesSectionTitle")}</h4>
-      ${item.imdbID ? `
+      ${hasOnlineId(item) ? `
         <div class="season-tabs" id="seasonTabs"></div>
         <div class="detail-row episode-chart-wrap">
           <h4>${t("episodeRatingsTitle")}</h4>
@@ -6403,7 +6616,7 @@ function renderDetailsBody(item) {
   const ratingHtml = item.status !== "towatch" ? `<div class="detail-row"><h4>${t("myRatingTitle")}</h4><div class="my-rating-grid" id="myRatingGrid">${Array.from({ length: 10 }, (_, i) => `<button type="button" class="my-rating-btn${item.myRating >= i + 1 ? " active" : ""}" data-value="${i + 1}">${i + 1}</button>`).join("")}</div></div>` : "";
 
   body.innerHTML = `${posterHtml}${metaHtml}${ratingHtml}${infoHtml}${episodesHtml}`;
-  if (item.type === "series" && item.custom && !item.imdbID) setupCustomProgress(item);
+  if (item.type === "series" && item.custom && !hasOnlineId(item)) setupCustomProgress(item);
 
   const watchedDateInput = document.getElementById("detailsWatchedDateInput");
   if (watchedDateInput) {
