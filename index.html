@@ -2627,7 +2627,7 @@
         <div class="account-only">
         <div class="settings-divider"></div>
         <h4 id="ghSectionTitle">GitHub Yedekleme</h4>
-        <p id="ghSectionDesc">Her değişiklikte listen otomatik olarak GitHub reponda bir Excel dosyasına yedeklenir. Bilgiler sadece bu tarayıcıda saklanır.</p>
+        <p id="ghSectionDesc">Her değişiklikte listen otomatik olarak GitHub reponda bir Excel ve geri yüklenebilir bir JSON dosyasına yedeklenir. Bilgiler sadece bu tarayıcıda saklanır.</p>
         <div class="row">
           <input type="text" id="ghTokenInput" placeholder="GitHub Personal Access Token">
         </div>
@@ -2636,6 +2636,7 @@
         </div>
         <button class="settings-save" id="ghSettingsSave">Kaydet</button>
         <button class="settings-save" id="ghSyncNow" style="margin-top:8px;">Şimdi Yedekle</button>
+        <button class="settings-save" id="ghRestore" style="margin-top:8px;">Yedekten Geri Yükle</button>
         <p id="ghStatus" style="margin:10px 0 0 0; font-size:12px; color:var(--text-dim);"></p>
         </div>
       </div>
@@ -2717,8 +2718,9 @@
 <script>
 const API_URL = "https://www.omdbapi.com/";
 
-const APP_VERSION = "1.4.0";
+const APP_VERSION = "1.5.0";
 const APP_CHANGELOG = [
+  { version: "1.5.0", notes: "Series data is refreshed periodically so new seasons and episodes appear; GitHub backup now includes a full JSON file that can be restored; watch-later lists show the most recently added titles first." },
   { version: "1.4.0", notes: "Refined Liquid Glass aesthetic, enhanced splash & login experience, password visibility toggle, and improved card visual hierarchy." },
   { version: "1.3.0", notes: "Opening animation added; shown once per session." },
   { version: "1.2.0", notes: "Automatic new-version check: on open and when returning to the app, the page fetches itself without cache and reloads with a cache-busting URL if a newer version exists." },
@@ -2770,6 +2772,7 @@ const STORAGE_LANG = "watchlist.lang.v1";
 const STORAGE_GH_TOKEN = "watchlist.ghToken.v1";
 const STORAGE_GH_REPO = "watchlist.ghRepo.v1";
 const GH_FIXED_PATH = "watchlist-backup.xlsx";
+const GH_JSON_PATH = "watchlist-backup.json";
 const GH_FIXED_BRANCH = "main";
 
 const firebaseConfig = {
@@ -2891,7 +2894,7 @@ const STRINGS = {
     epNoRating: "puan yok",
     youAreHere: "Şu an buradasın",
     ghSectionTitle: "GitHub Yedekleme",
-    ghSectionDesc: "Her değişiklikte listen otomatik olarak GitHub reponda bir Excel dosyasına yedeklenir. Bilgiler sadece bu tarayıcıda saklanır.",
+    ghSectionDesc: "Her değişiklikte listen otomatik olarak GitHub reponda bir Excel ve geri yüklenebilir bir JSON dosyasına yedeklenir. Bilgiler sadece bu tarayıcıda saklanır.",
     ghTokenPlaceholder: "GitHub Personal Access Token",
     ghRepoPlaceholder: "kullanici-adi/repo-adi",
     ghPathPlaceholder: "watchlist-backup.xlsx",
@@ -2904,6 +2907,17 @@ const STRINGS = {
     ghSyncError: (msg) => `Yedekleme başarısız: ${msg}`,
     ghRateLimited: (time) => `GitHub istek sınırına ulaşıldı. Yedekleme otomatik olarak ${time} itibarıyla tekrar denenecek.`,
     ghNotConfigured: "Önce GitHub ayarlarını doldurup kaydet.",
+    ghEmptyList: "Liste boş olduğu için yedekleme yapılmadı, mevcut yedek korundu.",
+    ghRestore: "Yedekten Geri Yükle",
+    ghRestoring: "Yedek okunuyor...",
+    ghRestoreMissing: "Repoda JSON yedeği yok. Önce bir kez yedekleme yap.",
+    ghRestoreInvalid: "Yedek dosyası okunamadı veya geçersiz.",
+    ghRestoreWait: "Bulut senkronu henüz tamamlanmadı, birazdan tekrar dene.",
+    ghRestoreError: (msg) => `Geri yükleme başarısız: ${msg}`,
+    ghRestoreConfirm: (date, backupCount, currentCount) => `${date} tarihli yedekte ${backupCount} yapım var, şu anki listende ${currentCount}. "Birleştir" eksikleri ekler. "Listeyi Değiştir" şu anki listeyi siler ve yedeği koyar.`,
+    ghRestoreMerge: "Birleştir",
+    ghRestoreReplace: "Listeyi Değiştir",
+    ghRestoreDone: (count) => `Geri yüklendi. Listende ${count} yapım var.`,
     exportSectionTitle: "Dışa Aktar",
     exportSectionDesc: "Diziler Excel dosyası olarak iner. Filmler, Letterboxd içe aktarma formatında iki ayrı CSV olarak iner: izlenenler ve watchlist.",
     exportSeriesBtn: "Dizileri Dışa Aktar (Excel)",
@@ -3027,7 +3041,7 @@ const STRINGS = {
     epNoRating: "no rating",
     youAreHere: "You are here",
     ghSectionTitle: "GitHub Backup",
-    ghSectionDesc: "Every change is automatically backed up to an Excel file in your GitHub repo. The details are only stored in this browser.",
+    ghSectionDesc: "Every change is automatically backed up to your GitHub repo as an Excel file and a restorable JSON file. The details are only stored in this browser.",
     ghTokenPlaceholder: "GitHub Personal Access Token",
     ghRepoPlaceholder: "username/repo-name",
     ghPathPlaceholder: "watchlist-backup.xlsx",
@@ -3040,6 +3054,17 @@ const STRINGS = {
     ghSyncError: (msg) => `Backup failed: ${msg}`,
     ghRateLimited: (time) => `GitHub rate limit reached. The backup will automatically retry at ${time}.`,
     ghNotConfigured: "Fill in and save the GitHub settings first.",
+    ghEmptyList: "The list is empty, so nothing was backed up and the existing backup was kept.",
+    ghRestore: "Restore from Backup",
+    ghRestoring: "Reading backup...",
+    ghRestoreMissing: "There is no JSON backup in the repo yet. Run a backup first.",
+    ghRestoreInvalid: "The backup file is unreadable or invalid.",
+    ghRestoreWait: "Cloud sync has not finished yet. Try again in a moment.",
+    ghRestoreError: (msg) => `Restore failed: ${msg}`,
+    ghRestoreConfirm: (date, backupCount, currentCount) => `The backup from ${date} has ${backupCount} titles; your current list has ${currentCount}. "Merge" adds what is missing. "Replace List" deletes the current list and uses the backup.`,
+    ghRestoreMerge: "Merge",
+    ghRestoreReplace: "Replace List",
+    ghRestoreDone: (count) => `Restored. Your list has ${count} titles.`,
     exportSectionTitle: "Export",
     exportSectionDesc: "Series download as an Excel file. Movies download as two Letterboxd-format CSV files: watched films and watchlist.",
     exportSeriesBtn: "Export Series (Excel)",
@@ -3132,6 +3157,7 @@ function applyLanguage() {
   document.getElementById("ghRepoInput").placeholder = t("ghRepoPlaceholder");
   document.getElementById("ghSettingsSave").textContent = t("ghSave");
   document.getElementById("ghSyncNow").textContent = t("ghSyncNow");
+  document.getElementById("ghRestore").textContent = t("ghRestore");
   document.getElementById("settingsBtn").title = t("settingsBtnLabel");
   document.getElementById("settingsBtn").setAttribute("aria-label", t("settingsBtnLabel"));
   document.getElementById("detailsModalClose").setAttribute("aria-label", t("closeLabel"));
@@ -3310,7 +3336,7 @@ function loadItems() {
 const updatedAtBaseline = new WeakMap();
 
 function contentSignature(item) {
-  const { updatedAt, seasonCache, notFound, totalEpisodes, ...rest } = item;
+  const { updatedAt, seasonCache, notFound, totalEpisodes, seriesCheckedAt, ...rest } = item;
   return stableStringify(item.custom ? { ...rest, totalEpisodes } : rest);
 }
 
@@ -4000,9 +4026,147 @@ function scheduleRateLimitRetry(resumeAtMs, manual) {
   }, delay);
 }
 
+function buildBackupJsonBase64() {
+  const backup = {
+    app: "watchlist",
+    formatVersion: 1,
+    exportedAt: new Date().toISOString(),
+    // Episode lists are left out: they are re-downloaded from OMDb and would bloat every commit.
+    items: items.map(({ seasonCache, ...rest }) => rest)
+  };
+  const bytes = new TextEncoder().encode(JSON.stringify(backup, null, 1));
+  let binary = "";
+  for (let i = 0; i < bytes.length; i += 0x8000) {
+    binary += String.fromCharCode(...bytes.subarray(i, i + 0x8000));
+  }
+  return btoa(binary);
+}
+
+function githubFileUrl(cfg, path) {
+  return `https://api.github.com/repos/${cfg.repo}/contents/${encodeURI(path)}`;
+}
+
+async function assertGithubOk(res, method) {
+  if (res.ok) return;
+  const data = await res.json().catch(() => ({}));
+  const err = new Error(data.message ? `${method} ${res.status}: ${data.message}` : `${method} ${res.status}`);
+  if (isRateLimitResponse(res)) err.rateLimitRetryAt = getRetryAtFromResponse(res);
+  throw err;
+}
+
+async function putGithubFile(cfg, path, contentBase64) {
+  const url = githubFileUrl(cfg, path);
+  const headers = {
+    "Authorization": `token ${cfg.token}`,
+    "Accept": "application/vnd.github+json"
+  };
+  const body = {
+    message: `Watchlist backup update (${new Date().toISOString()})`,
+    content: contentBase64,
+    branch: cfg.branch
+  };
+
+  const getRes = await fetch(`${url}?ref=${encodeURIComponent(cfg.branch)}`, { headers, cache: "no-store" });
+  readRateLimitHeaders(getRes);
+  if (getRes.status !== 404) {
+    await assertGithubOk(getRes, "GET");
+    body.sha = (await getRes.json()).sha;
+  }
+
+  const putRes = await fetch(url, {
+    method: "PUT",
+    headers: { ...headers, "Content-Type": "application/json" },
+    body: JSON.stringify(body)
+  });
+  readRateLimitHeaders(putRes);
+  await assertGithubOk(putRes, "PUT");
+}
+
+function parseBackup(text) {
+  let backup;
+  try {
+    backup = JSON.parse(text);
+  } catch (err) {
+    return null;
+  }
+  if (!backup || backup.app !== "watchlist" || !Array.isArray(backup.items)) return null;
+  const valid = backup.items.filter(i =>
+    i && typeof i.title === "string" && i.title && (i.type === "series" || i.type === "movie"));
+  if (!valid.length) return null;
+  valid.forEach(i => { if (!i.status) i.status = "watched"; });
+  return { exportedAt: backup.exportedAt, items: valid };
+}
+
+function applyBackup(backupItems, mode) {
+  if (mode === "replace") {
+    const current = new Map(items.map(i => [itemKey(i), i]));
+    items = dedupeItems(backupItems);
+    items.forEach(i => {
+      const old = current.get(itemKey(i));
+      if (old && old.seasonCache) i.seasonCache = old.seasonCache;
+    });
+    // No baseline is seeded, so saveItems stamps these as the newest version on every device.
+  } else {
+    items = dedupeItems([...items, ...backupItems]);
+    seedUpdatedAtBaseline();
+  }
+  saveItems();
+  render(document.getElementById("liveSearch").value);
+}
+
+async function restoreFromGithub() {
+  if (!isGithubConfigured()) {
+    toast(t("ghNotConfigured"), true);
+    return;
+  }
+  if (currentUser && !cloudInitialSyncDone) {
+    toast(t("ghRestoreWait"), true);
+    return;
+  }
+  const cfg = getGithubConfig();
+  setGithubStatus(t("ghRestoring"));
+  try {
+    const res = await fetch(`${githubFileUrl(cfg, GH_JSON_PATH)}?ref=${encodeURIComponent(cfg.branch)}`, {
+      headers: { "Authorization": `token ${cfg.token}`, "Accept": "application/vnd.github.raw+json" },
+      cache: "no-store"
+    });
+    readRateLimitHeaders(res);
+    if (res.status === 404) {
+      setGithubStatus("");
+      toast(t("ghRestoreMissing"), true);
+      return;
+    }
+    await assertGithubOk(res, "GET");
+    const backup = parseBackup(await res.text());
+    setGithubStatus("");
+    if (!backup) {
+      toast(t("ghRestoreInvalid"), true);
+      return;
+    }
+    const date = new Date(backup.exportedAt).toLocaleString(currentLang === "tr" ? "tr-TR" : "en-US");
+    const mode = await showChoice(t("ghRestoreConfirm")(date, backup.items.length, items.length), [
+      { label: t("confirmCancel"), value: null, variant: "secondary" },
+      { label: t("ghRestoreReplace"), value: "replace", variant: "secondary" },
+      { label: t("ghRestoreMerge"), value: "merge" }
+    ]);
+    if (!mode) return;
+    applyBackup(backup.items, mode);
+    toast(t("ghRestoreDone")(items.length));
+    enrichItemsWithOMDb();
+  } catch (err) {
+    setGithubStatus(t("ghRestoreError")(err.message || String(err)));
+    toast(t("ghRestoreError")(err.message || String(err)), true);
+  }
+}
+
 async function syncToGithub(manual) {
   if (!isGithubConfigured()) {
     if (manual) toast(t("ghNotConfigured"), true);
+    return;
+  }
+  if (!items.length) {
+    setGithubStatus(t("ghEmptyList"));
+    if (manual) toast(t("ghEmptyList"), true);
     return;
   }
   if (githubSyncInFlight) {
@@ -4019,55 +4183,17 @@ async function syncToGithub(manual) {
   setGithubStatus(t("ghSyncing"));
 
   try {
-    const apiBase = `https://api.github.com/repos/${cfg.repo}/contents/${encodeURI(cfg.path)}`;
-    const headers = {
-      "Authorization": `token ${cfg.token}`,
-      "Accept": "application/vnd.github+json"
-    };
-
-    let sha = undefined;
-    const getRes = await fetch(`${apiBase}?ref=${encodeURIComponent(cfg.branch)}`, { headers });
-    readRateLimitHeaders(getRes);
-    if (getRes.ok) {
-      const getData = await getRes.json();
-      sha = getData.sha;
-    } else if (getRes.status !== 404) {
-      if (isRateLimitResponse(getRes)) {
-        scheduleRateLimitRetry(getRetryAtFromResponse(getRes), manual);
-        return;
-      }
-      const errData = await getRes.json().catch(() => ({}));
-      throw new Error(errData.message ? `GET ${getRes.status}: ${errData.message}` : `GET ${getRes.status}`);
-    }
-
+    await putGithubFile(cfg, GH_JSON_PATH, buildBackupJsonBase64());
     await loadXlsx();
-    const contentBase64 = buildWatchlistWorkbookBase64();
-    const body = {
-      message: `Watchlist backup update (${new Date().toISOString()})`,
-      content: contentBase64,
-      branch: cfg.branch
-    };
-    if (sha) body.sha = sha;
-
-    const putRes = await fetch(apiBase, {
-      method: "PUT",
-      headers: { ...headers, "Content-Type": "application/json" },
-      body: JSON.stringify(body)
-    });
-    readRateLimitHeaders(putRes);
-
-    if (!putRes.ok) {
-      if (isRateLimitResponse(putRes)) {
-        scheduleRateLimitRetry(getRetryAtFromResponse(putRes), manual);
-        return;
-      }
-      const errData = await putRes.json().catch(() => ({}));
-      throw new Error(errData.message || `PUT ${putRes.status}`);
-    }
+    await putGithubFile(cfg, cfg.path, buildWatchlistWorkbookBase64());
 
     setGithubStatus(t("ghSyncSuccess")(new Date().toLocaleString(currentLang === "tr" ? "tr-TR" : "en-US")));
     if (manual) toast(t("ghSyncSuccess")(new Date().toLocaleString(currentLang === "tr" ? "tr-TR" : "en-US")));
   } catch (err) {
+    if (err.rateLimitRetryAt) {
+      scheduleRateLimitRetry(err.rateLimitRetryAt, manual);
+      return;
+    }
     setGithubStatus(t("ghSyncError")(err.message || String(err)));
     if (manual) toast(t("ghSyncError")(err.message || String(err)), true);
   } finally {
@@ -4152,6 +4278,8 @@ document.getElementById("ghSettingsSave").addEventListener("click", () => {
 document.getElementById("ghSyncNow").addEventListener("click", () => {
   syncToGithub(true);
 });
+
+document.getElementById("ghRestore").addEventListener("click", restoreFromGithub);
 
 document.getElementById("cloudSyncNow").addEventListener("click", async () => {
   if (!firebaseAvailable || !currentUser) {
@@ -4329,6 +4457,11 @@ function byRecentActivity(a, b) {
   return bd.localeCompare(ad);
 }
 
+function byRecentlyAdded(a, b) {
+  // Titles saved before addedAt existed fall back to their insertion order.
+  return (b.addedAt || 0) - (a.addedAt || 0) || (b.order || 0) - (a.order || 0);
+}
+
 function render(filter) {
   populateGenreFilter();
   const genreFilter = document.getElementById("genreFilter").value;
@@ -4346,9 +4479,9 @@ function render(filter) {
   document.getElementById("movieCount").textContent = movieList.length;
 
   const seriesWatched = seriesList.filter(i => i.status !== "towatch").sort(byRecentActivity);
-  const seriesToWatch = seriesList.filter(i => i.status === "towatch").sort(byRecentActivity);
+  const seriesToWatch = seriesList.filter(i => i.status === "towatch").sort(byRecentlyAdded);
   const moviesWatched = movieList.filter(i => i.status !== "towatch").sort(byRecentActivity);
-  const moviesToWatch = movieList.filter(i => i.status === "towatch").sort(byRecentActivity);
+  const moviesToWatch = movieList.filter(i => i.status === "towatch").sort(byRecentlyAdded);
 
   document.getElementById("seriesWatchedCount").textContent = seriesWatched.length;
   document.getElementById("seriesToWatchCount").textContent = seriesToWatch.length;
@@ -4587,6 +4720,7 @@ async function setItemStatus(item, status) {
   }
   item.status = status;
   item.watchedDate = watchedDate;
+  if (status === "towatch") item.addedAt = Date.now();
   saveItems();
   render(document.getElementById("liveSearch").value);
   toast(status === "watched" ? t("markedWatchedToast")(item.title) : t("markedToWatchToast")(item.title));
@@ -4947,7 +5081,8 @@ function parseCSV(text) {
       type: "series",
       status: hasWatchedData ? "watched" : "towatch",
       watchedDate: hasWatchedData ? (seriesDates[name] ? seriesDates[name].toISOString() : todayIso()) : undefined,
-      watchedEpisodes: watchedEpisodes
+      watchedEpisodes: watchedEpisodes,
+      addedAt: Date.now()
     });
     added++;
   }
@@ -4973,7 +5108,8 @@ function parseCSV(text) {
       runtime: null,
       type: "movie",
       status: "watched",
-      watchedDate: movieDates[name] ? movieDates[name].toISOString() : todayIso()
+      watchedDate: movieDates[name] ? movieDates[name].toISOString() : todayIso(),
+      addedAt: Date.now()
     });
     added++;
   }
@@ -5251,6 +5387,8 @@ async function enrichItemsWithOMDb() {
     if (enrichQueued) {
       enrichQueued = false;
       enrichItemsWithOMDb();
+    } else {
+      refreshStaleSeries();
     }
   }
 }
@@ -5321,6 +5459,129 @@ async function computeSeriesTotalForItem(item) {
     item.totalEpisodes = sum;
     saveItems();
     render(document.getElementById("liveSearch").value);
+  }
+}
+
+const DAY_MS = 24 * 60 * 60 * 1000;
+const STORAGE_REFRESH_BUDGET = "watchlist.refreshBudget.v1";
+// OMDb's free plan allows 1000 requests a day; background refreshes stay well below that.
+const REFRESH_DAILY_REQUESTS = 300;
+
+function takeRefreshBudget() {
+  const today = new Date().toDateString();
+  let used = 0;
+  try {
+    const saved = JSON.parse(localStorage.getItem(STORAGE_REFRESH_BUDGET) || "{}");
+    if (saved.day === today) used = saved.used || 0;
+    if (used >= REFRESH_DAILY_REQUESTS) return false;
+    localStorage.setItem(STORAGE_REFRESH_BUDGET, JSON.stringify({ day: today, used: used + 1 }));
+  } catch (err) {
+    return false;
+  }
+  return true;
+}
+
+function seriesRefreshInterval(item) {
+  // OMDb writes "2008–2013" for ended series and "2019–" for running ones.
+  return /\d{4}\D+\d{4}/.test(String(item.year || "")) ? 60 * DAY_MS : 7 * DAY_MS;
+}
+
+function isSeriesStale(item, interval) {
+  return item.type === "series" && !!item.imdbID && !item.custom &&
+    Date.now() - (item.seriesCheckedAt || 0) > interval;
+}
+
+// Returns "changed", "unchanged" or "stopped" (limit, budget or missing data).
+async function refreshSeries(item) {
+  const imdbID = item.imdbID;
+  const request = async (params) => {
+    if (omdbLimitReached || !takeRefreshBudget()) return null;
+    const data = await omdbFetch({ i: imdbID, ...params });
+    return omdbLimitReached ? null : data;
+  };
+
+  const detail = await request({});
+  if (!detail || detail.Response === "False") return "stopped";
+
+  const knownSeasons = item.totalSeasons || 1;
+  const totalSeasons = Math.max(parseInt(detail.totalSeasons, 10) || 1, knownSeasons);
+  const fetched = {};
+  for (let s = 1; s <= totalSeasons; s++) {
+    const cached = item.seasonCache && item.seasonCache[s];
+    if (cached && s < knownSeasons) continue;
+    const data = await request({ Season: s });
+    if (!data) return "stopped";
+    if (data.Response !== "False" && data.Episodes) fetched[s] = data.Episodes;
+    await new Promise(r => setTimeout(r, 150));
+  }
+
+  // Cloud sync may have replaced the object while the requests were running.
+  const live = items.find(i => i.imdbID === imdbID);
+  if (!live) return "unchanged";
+  const userEditPending = updatedAtBaseline.get(live) !== contentSignature(live);
+  const before = stableStringify([live.totalSeasons, live.totalEpisodes, live.year, live.rating, live.seasonCache]);
+
+  if (!live.seasonCache) live.seasonCache = {};
+  Object.keys(fetched).forEach(s => {
+    const cached = live.seasonCache[s] || [];
+    if (fetched[s].length >= cached.length) live.seasonCache[s] = fetched[s];
+  });
+  live.totalSeasons = Math.max(totalSeasons, live.totalSeasons || 1);
+  if (detail.Year && detail.Year !== "N/A") live.year = detail.Year;
+  if (detail.imdbRating && detail.imdbRating !== "N/A") live.rating = detail.imdbRating;
+
+  let sum = 0;
+  let complete = true;
+  for (let s = 1; s <= live.totalSeasons; s++) {
+    if (live.seasonCache[s]) sum += live.seasonCache[s].length;
+    else if (s <= knownSeasons) complete = false;
+  }
+  if (complete && sum > 0) live.totalEpisodes = sum;
+  live.seriesCheckedAt = Date.now();
+
+  // A background refresh must not look newer than a real edit made on another device.
+  if (!userEditPending) updatedAtBaseline.set(live, contentSignature(live));
+  saveItems();
+  const after = stableStringify([live.totalSeasons, live.totalEpisodes, live.year, live.rating, live.seasonCache]);
+  return before === after ? "unchanged" : "changed";
+}
+
+let seriesRefreshRunning = false;
+
+async function refreshStaleSeries() {
+  if (seriesRefreshRunning || guestMode || omdbLimitReached || isOMDbInCooldown() || !getApiKeys().length) return;
+  seriesRefreshRunning = true;
+  let changed = false;
+  try {
+    const stale = items
+      .filter(i => isSeriesStale(i, seriesRefreshInterval(i)))
+      .sort((a, b) => (a.seriesCheckedAt || 0) - (b.seriesCheckedAt || 0));
+    for (const item of stale) {
+      if (omdbLimitReached) break;
+      if (await refreshSeries(item) === "changed") changed = true;
+    }
+  } catch (err) {
+    console.error("Series refresh error:", err);
+  } finally {
+    seriesRefreshRunning = false;
+    if (changed) render(document.getElementById("liveSearch").value);
+  }
+}
+
+async function refreshOpenedSeries(item) {
+  if (seriesRefreshRunning || omdbLimitReached || !isSeriesStale(item, DAY_MS)) return;
+  seriesRefreshRunning = true;
+  try {
+    if (await refreshSeries(item) !== "changed") return;
+    render(document.getElementById("liveSearch").value);
+    if (activeEpisodeItem === item) {
+      renderSeasonTabs();
+      loadSeasonEpisodes(activeSeasonNum);
+    }
+  } catch (err) {
+    console.error("Series refresh error:", err);
+  } finally {
+    seriesRefreshRunning = false;
   }
 }
 
@@ -5457,6 +5718,8 @@ async function selectSearchResult(imdbID, title, year) {
       totalSeasons: data.Type !== "movie" ? (parseInt(data.totalSeasons) || 1) : undefined,
       status: choice,
       watchedDate: choice === "watched" ? todayIso() : undefined,
+      addedAt: Date.now(),
+      seriesCheckedAt: data.Type !== "movie" ? Date.now() : undefined,
       seasonCache: {},
       watchedEpisodes: {}
     };
@@ -5895,7 +6158,8 @@ async function openDetailsModal(item, sourceEl) {
   if (item.type === "series" && item.imdbID) {
     renderSeasonTabs();
     loadSeasonEpisodes(activeSeasonNum);
-    computeSeriesTotalForItem(item);
+    await computeSeriesTotalForItem(item);
+    refreshOpenedSeries(item);
   }
 }
 
@@ -6294,6 +6558,7 @@ function submitCustomItem() {
     actors: "",
     type,
     custom: true,
+    addedAt: Date.now(),
     seasonCache: {},
     watchedEpisodes: {}
   });
