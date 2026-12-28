@@ -2084,7 +2084,7 @@
     .settings-pop > *:nth-child(1), .auth-card > *:nth-child(1), .confirm-box > *:nth-child(1), .custom-box > *:nth-child(1), .modal-box > *:nth-child(1), .status-overlay.active > .status-option:nth-child(1) { animation-delay: 0.08s; }
     .settings-pop > *:nth-child(2), .auth-card > *:nth-child(2), .confirm-box > *:nth-child(2), .custom-box > *:nth-child(2), .modal-box > *:nth-child(2), .status-overlay.active > .status-option:nth-child(2) { animation-delay: 0.12s; }
     .settings-pop > *:nth-child(3), .auth-card > *:nth-child(3), .confirm-box > *:nth-child(3), .custom-box > *:nth-child(3), .modal-box > *:nth-child(3), .status-overlay.active > .status-option:nth-child(3) { animation-delay: 0.16s; }
-    .settings-pop > *:nth-child(4), .auth-card > *:nth-child(4), .confirm-box > *:nth-child(4), .custom-box > *:nth-child(4), .modal-box > *:nth-child(4) { animation-delay: 0.20s; }
+    .settings-pop > *:nth-child(4), .auth-card > *:nth-child(4), .confirm-box > *:nth-child(4), .custom-box > *:nth-child(4), .modal-box > *:nth-child(4), .status-overlay.active > .status-option:nth-child(4) { animation-delay: 0.20s; }
     .settings-pop > *:nth-child(5), .auth-card > *:nth-child(5), .confirm-box > *:nth-child(5), .custom-box > *:nth-child(5), .modal-box > *:nth-child(5) { animation-delay: 0.24s; }
     .settings-pop > *:nth-child(6), .auth-card > *:nth-child(6), .confirm-box > *:nth-child(6), .custom-box > *:nth-child(6), .modal-box > *:nth-child(6) { animation-delay: 0.28s; }
     .settings-pop > *:nth-child(7), .auth-card > *:nth-child(7), .confirm-box > *:nth-child(7), .custom-box > *:nth-child(7), .modal-box > *:nth-child(7) { animation-delay: 0.32s; }
@@ -2383,6 +2383,23 @@
 
     .control-block {
       flex-basis: 100%;
+    }
+
+    .status-overlay {
+      gap: 6px;
+      padding: 8px;
+    }
+
+    .status-option {
+      padding: 7px 10px;
+      font-size: 11.5px;
+      line-height: 1.25;
+      gap: 4px;
+      white-space: normal;
+    }
+
+    .status-option:not(.active) .check {
+      display: none;
     }
 
     .list-filters {
@@ -2702,6 +2719,8 @@
   <div class="grid row-view" id="seriesWatchedGrid"></div>
   <h3 class="subsection-title" id="seriesToWatchHeader" data-section="seriesToWatch"><span id="labelSeriesToWatch">İzlemek İstiyorum</span> <span class="count" id="seriesToWatchCount">0</span><svg class="drawer-chevron" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="9 18 15 12 9 6"></polyline></svg></h3>
   <div class="grid row-view" id="seriesToWatchGrid"></div>
+  <h3 class="subsection-title" id="seriesDroppedHeader" data-section="seriesDropped"><span id="labelSeriesDropped">Yarım Bıraktıklarım</span> <span class="count" id="seriesDroppedCount">0</span><svg class="drawer-chevron" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="9 18 15 12 9 6"></polyline></svg></h3>
+  <div class="grid row-view" id="seriesDroppedGrid"></div>
 
   <h2 class="section-title"><span id="labelMovies">Filmler</span> <span class="count" id="movieCount">0</span><button class="add-custom-btn" id="addCustomMovieBtn" type="button">+ Kendim Ekle</button></h2>
   <h3 class="subsection-title" id="movieWatchedHeader" data-section="movieWatched"><span id="labelMoviesWatched">İzlenenler</span> <span class="count" id="movieWatchedCount">0</span><svg class="drawer-chevron" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="9 18 15 12 9 6"></polyline></svg></h3>
@@ -2741,8 +2760,9 @@
 const API_URL = "https://www.omdbapi.com/";
 const TVMAZE_URL = "https://api.tvmaze.com";
 
-const APP_VERSION = "1.7.0";
+const APP_VERSION = "1.8.0";
 const APP_CHANGELOG = [
+  { version: "1.8.0", notes: "Series can be marked as Dropped: they leave Continue Watching for their own section and keep their progress. Marking a new episode resumes them." },
   { version: "1.7.0", notes: "TVmaze added as a second source for series: search shows its results next to OMDb's, and listed series that OMDb does not know are matched there automatically." },
   { version: "1.6.0", notes: "Series in progress have their own Continue Watching section, and the lists can be sorted by date added, IMDb rating, personal rating, year, runtime or title." },
   { version: "1.5.0", notes: "Series data is refreshed periodically so new seasons and episodes appear; GitHub backup now includes a full JSON file that can be restored; watch-later lists show the most recently added titles first." },
@@ -2880,6 +2900,9 @@ const STRINGS = {
     labelMoviesToWatch: "İzlemek İstiyorum",
     statusWatched: "İzledim",
     statusToWatch: "İzlemek İstiyorum",
+    statusDropped: "Yarım Bıraktım",
+    labelSeriesDropped: "Yarım Bıraktıklarım",
+    markedDroppedToast: (title) => `"${title}" yarım bıraktıklarına taşındı.`,
     statusNotWatched: "İzlenmedi",
     confirmYes: "Evet",
     confirmCancel: "Vazgeç",
@@ -3037,6 +3060,9 @@ const STRINGS = {
     labelMoviesToWatch: "Want to Watch",
     statusWatched: "Watched",
     statusToWatch: "Want to Watch",
+    statusDropped: "Dropped",
+    labelSeriesDropped: "Dropped",
+    markedDroppedToast: (title) => `"${title}" moved to Dropped.`,
     statusNotWatched: "Not Watched",
     confirmYes: "Yes",
     confirmCancel: "Cancel",
@@ -3186,6 +3212,7 @@ function applyLanguage() {
   document.getElementById("addCustomMovieBtn").textContent = t("addCustomBtn");
   document.getElementById("labelSeriesContinuing").textContent = t("labelSeriesContinuing");
   document.getElementById("labelSeriesWatched").textContent = t("labelSeriesWatched");
+  document.getElementById("labelSeriesDropped").textContent = t("labelSeriesDropped");
   document.getElementById("labelSeriesToWatch").textContent = t("labelSeriesToWatch");
   document.getElementById("labelMoviesWatched").textContent = t("labelMoviesWatched");
   document.getElementById("labelMoviesToWatch").textContent = t("labelMoviesToWatch");
@@ -3308,7 +3335,10 @@ function mergeItemPair(existing, incoming) {
   if (mergedType === "series") {
     const hasEvidence = Object.values(watchedEpisodes).some(arr => arr.length > 0) ||
       (parseInt(existing.episodes) > 0) || (parseInt(incoming.episodes) > 0);
-    merged.status = hasEvidence
+    // Dropping keeps the watched episodes, so evidence alone must not undo it; the newer choice wins.
+    merged.status = newer.status === "dropped"
+      ? "dropped"
+      : hasEvidence
       ? "watched"
       : (existing.status === "towatch" || incoming.status === "towatch")
         ? "towatch"
@@ -3319,7 +3349,7 @@ function mergeItemPair(existing, incoming) {
       : (existing.status || incoming.status);
   }
   if (merged.custom && mergedType === "series" && newer.status) merged.status = newer.status;
-  merged.watchedDate = merged.status === "watched" ? (newer.watchedDate || older.watchedDate) : undefined;
+  merged.watchedDate = merged.status !== "towatch" ? (newer.watchedDate || older.watchedDate) : undefined;
 
   const seasonCache = {};
   new Set([...Object.keys(existing.seasonCache || {}), ...Object.keys(incoming.seasonCache || {})])
@@ -4669,7 +4699,7 @@ function sortList(list, fallback) {
 }
 
 function isInProgress(item) {
-  if (item.type !== "series" || item.status === "towatch") return false;
+  if (item.type !== "series" || item.status === "towatch" || item.status === "dropped") return false;
   const watched = countWatchedEpisodes(item) || parseInt(item.episodes, 10) || 0;
   if (watched === 0) return false;
   const total = typeof item.totalEpisodes === "number" ? item.totalEpisodes : 0;
@@ -4710,14 +4740,17 @@ function render(filter) {
 
   const seriesContinuing = seriesList.filter(isInProgress).sort(byRecentActivity);
   const continuing = new Set(seriesContinuing);
-  const seriesWatched = sortList(seriesList.filter(i => i.status !== "towatch" && !continuing.has(i)), byRecentActivity);
+  const seriesWatched = sortList(seriesList.filter(i => i.status !== "towatch" && i.status !== "dropped" && !continuing.has(i)), byRecentActivity);
   const seriesToWatch = sortList(seriesList.filter(i => i.status === "towatch"), byRecentlyAdded);
+  const seriesDropped = sortList(seriesList.filter(i => i.status === "dropped"), byRecentActivity);
   const moviesWatched = sortList(movieList.filter(i => i.status !== "towatch"), byRecentActivity);
   const moviesToWatch = sortList(movieList.filter(i => i.status === "towatch"), byRecentlyAdded);
 
-  document.getElementById("seriesContinuingCount").textContent = seriesContinuing.length;
-  ["seriesContinuingHeader", "seriesContinuingGrid"].forEach(id => {
-    document.getElementById(id).style.display = seriesContinuing.length ? "" : "none";
+  Object.entries({ seriesContinuing, seriesDropped }).forEach(([key, sectionItems]) => {
+    const display = sectionItems.length ? "" : "none";
+    document.getElementById(`${key}Count`).textContent = sectionItems.length;
+    document.getElementById(`${key}Header`).style.display = display;
+    document.getElementById(`${key}Grid`).style.display = display;
   });
   document.getElementById("seriesWatchedCount").textContent = seriesWatched.length;
   document.getElementById("seriesToWatchCount").textContent = seriesToWatch.length;
@@ -4727,6 +4760,7 @@ function render(filter) {
   fillGrid(document.getElementById("seriesContinuingGrid"), seriesContinuing, "");
   fillGrid(document.getElementById("seriesWatchedGrid"), seriesWatched, t("emptySeriesWatched"));
   fillGrid(document.getElementById("seriesToWatchGrid"), seriesToWatch, t("emptySeriesToWatch"));
+  fillGrid(document.getElementById("seriesDroppedGrid"), seriesDropped, "");
   fillGrid(document.getElementById("movieWatchedGrid"), moviesWatched, t("emptyMoviesWatched"));
   fillGrid(document.getElementById("movieToWatchGrid"), moviesToWatch, t("emptyMoviesToWatch"));
 
@@ -4803,6 +4837,7 @@ function buildCard(item) {
     const showNoPoster = (item.notFound || item.custom) && !item.poster;
 
     const isWatched = item.status !== "towatch";
+    const isDropped = item.status === "dropped";
     const hasProgress = item.type === "series" && typeof item.totalEpisodes === "number" && item.totalEpisodes > 0;
     const progressPercent = hasProgress ? Math.min(100, Math.round((watchedCount / item.totalEpisodes) * 100)) : 0;
     const nextLabel = getNextEpisodeLabel(item);
@@ -4819,8 +4854,9 @@ function buildCard(item) {
         ${showSkeleton ? '<div class="skeleton"></div>' : showNoPoster ? noPosterIconMarkup() : `<img loading="lazy" decoding="async" src="${escapeHtml(item.poster || '')}" alt="${escapeHtml(item.title)}" onerror="this.replaceWith(createNoPosterNode())">`}
         ${item.rating ? `<div class="rating-pill"><span class="star">★</span>${escapeHtml(item.rating)}</div>` : ""}
         <div class="status-overlay">
-          <button class="status-option${isWatched ? ' active' : ''}" data-action="watched">${t('statusWatched')}<span class="check">✓</span></button>
+          <button class="status-option${isWatched && !isDropped ? ' active' : ''}" data-action="watched">${t('statusWatched')}<span class="check">✓</span></button>
           <button class="status-option${!isWatched ? ' active' : ''}" data-action="towatch">${t('statusToWatch')}<span class="check">✓</span></button>
+          ${item.type === "series" ? `<button class="status-option${isDropped ? ' active' : ''}" data-action="dropped">${t('statusDropped')}<span class="check">✓</span></button>` : ""}
           <button class="status-option" data-action="remove">${t('statusNotWatched')}<span class="check">✓</span></button>
         </div>
       </div>
@@ -4841,7 +4877,7 @@ function buildCard(item) {
         ${badgeCount && item.type === "series" ? `<span class="badge">${t('episodesBadge')(badgeCount)}</span>` : ""}
         ${isWatched && item.watchedDate ? `<p class="watched-date">${t('watchedOn')(formatDate(item.watchedDate))}</p>` : ""}
         ${nextLabel !== null ? `<button class="next-ep-btn" type="button" data-role="nextEpisode">${t('nextEpisodeBtn')(nextLabel)}</button>` : ""}
-        <button class="status-btn${isWatched ? ' watched' : ''}" data-role="statusToggle" type="button">${isWatched ? t('statusWatched') : t('statusToWatch')}</button>
+        <button class="status-btn${isWatched && !isDropped ? ' watched' : ''}" data-role="statusToggle" type="button">${isDropped ? t('statusDropped') : isWatched ? t('statusWatched') : t('statusToWatch')}</button>
       </div>
     `;
     card.querySelector(".delete-btn").addEventListener("click", (e) => {
@@ -4956,11 +4992,12 @@ async function setItemStatus(item, status) {
     if (!watchedDate) return;
   }
   item.status = status;
-  item.watchedDate = watchedDate;
+  if (status !== "dropped") item.watchedDate = watchedDate;
   if (status === "towatch") item.addedAt = Date.now();
   saveItems();
   render(document.getElementById("liveSearch").value);
-  toast(status === "watched" ? t("markedWatchedToast")(item.title) : t("markedToWatchToast")(item.title));
+  const toastKey = { watched: "markedWatchedToast", towatch: "markedToWatchToast", dropped: "markedDroppedToast" }[status];
+  toast(t(toastKey)(item.title));
 }
 
 async function removeItem(item) {
@@ -5277,7 +5314,7 @@ function parseCSV(text) {
         gotNewData = true;
       }
       if (hasWatchedData) {
-        if (existing.status !== "watched") {
+        if (existing.status !== "watched" && existing.status !== "dropped") {
           existing.status = "watched";
           gotNewData = true;
         }
@@ -5423,7 +5460,7 @@ function buildSeriesRows(seriesList) {
     return [
       item.title || "",
       item.year || "",
-      isToWatch ? "Want to Watch" : "Watched",
+      isToWatch ? "Want to Watch" : item.status === "dropped" ? "Dropped" : "Watched",
       toNumberOrBlank(item.rating),
       item.genre || "",
       item.runtime || "",
@@ -5728,6 +5765,7 @@ function takeRefreshBudget() {
 }
 
 function seriesRefreshInterval(item) {
+  if (item.status === "dropped") return 60 * DAY_MS;
   // OMDb writes "2008–2013" for ended series and "2019–" for running ones.
   return /\d{4}\D+\d{4}/.test(String(item.year || "")) ? 60 * DAY_MS : 7 * DAY_MS;
 }
@@ -5850,7 +5888,7 @@ document.getElementById("genreFilter").addEventListener("change", () => {
   render(document.getElementById("liveSearch").value);
 });
 
-const sectionKeys = ["seriesContinuing", "seriesWatched", "seriesToWatch", "movieWatched", "movieToWatch"];
+const sectionKeys = ["seriesContinuing", "seriesWatched", "seriesToWatch", "seriesDropped", "movieWatched", "movieToWatch"];
 const expandedSections = {};
 sectionKeys.forEach(key => { expandedSections[key] = false; });
 
@@ -6558,7 +6596,8 @@ function setupCustomProgress(item) {
     item.episodes = watched > 0 ? watched : "";
     item.totalEpisodes = total > 0 ? total : undefined;
     if (watched > prevWatched) item.watchedDate = todayIso();
-    const promoted = watched > 0 && promoteSeriesToWatched(item);
+    const resumes = watched > prevWatched || item.status !== "dropped";
+    const promoted = watched > 0 && resumes && promoteSeriesToWatched(item);
     saveItems();
     if (promoted) refreshActiveDetails(item);
     else updateCustomProgressView(item);
@@ -6701,7 +6740,7 @@ function openCustomModal(type, editItem) {
   const isSeries = type === "series";
   const isEdit = !!editItem;
   const today = formatExportDate(new Date());
-  const startStatus = isEdit && editItem.status === "towatch" ? "towatch" : "watched";
+  const startStatus = isEdit && ["towatch", "dropped"].includes(editItem.status) ? editItem.status : "watched";
   const startDate = isEdit && editItem.watchedDate ? formatExportDate(editItem.watchedDate) : today;
   const heading = isEdit
     ? (isSeries ? t("customEditSeriesTitle") : t("customEditMovieTitle"))
@@ -6757,6 +6796,7 @@ function openCustomModal(type, editItem) {
       <select id="customStatus">
         <option value="watched"${startStatus === "watched" ? " selected" : ""}>${t("statusWatched")}</option>
         <option value="towatch"${startStatus === "towatch" ? " selected" : ""}>${t("statusToWatch")}</option>
+        ${isSeries ? `<option value="dropped"${startStatus === "dropped" ? " selected" : ""}>${t("statusDropped")}</option>` : ""}
       </select>
     </div>
     <div class="custom-field" id="customDateField"${startStatus === "watched" ? "" : ' style="display:none"'}>
@@ -6778,7 +6818,7 @@ function openCustomModal(type, editItem) {
   if (watchedInput) {
     watchedInput.addEventListener("input", () => {
       const statusSelect = document.getElementById("customStatus");
-      if ((parseInt(watchedInput.value, 10) || 0) > 0 && statusSelect.value !== "watched") {
+      if ((parseInt(watchedInput.value, 10) || 0) > 0 && statusSelect.value === "towatch") {
         statusSelect.value = "watched";
         statusSelect.dispatchEvent(new Event("change"));
       }
@@ -6806,7 +6846,7 @@ function submitCustomItem() {
   const title = value("customTitle");
   const year = value("customYear");
   const runtimeRaw = value("customRuntime");
-  let status = value("customStatus") === "towatch" ? "towatch" : "watched";
+  let status = value("customStatus") || "watched";
   const episodesRaw = isSeries ? value("customEpisodes") : "";
   const totalRaw = isSeries ? value("customTotalEpisodes") : "";
   const poster = value("customPoster");
@@ -6830,7 +6870,7 @@ function submitCustomItem() {
     toast(t("customWatchedExceedsTotal"), true);
     return;
   }
-  if (isSeries && watchedCount > 0) status = "watched";
+  if (isSeries && watchedCount > 0 && status === "towatch") status = "watched";
   if (poster && !/^https?:\/\//i.test(poster)) {
     toast(t("customInvalidPoster"), true);
     return;
@@ -6841,7 +6881,7 @@ function submitCustomItem() {
     return;
   }
 
-  let watchedDate;
+  let watchedDate = status === "dropped" && editItem ? editItem.watchedDate : undefined;
   if (status === "watched") {
     const dateValue = value("customWatchedDate");
     if (editItem && editItem.watchedDate && formatExportDate(editItem.watchedDate) === dateValue) {
