@@ -2760,8 +2760,9 @@
 const API_URL = "https://www.omdbapi.com/";
 const TVMAZE_URL = "https://api.tvmaze.com";
 
-const APP_VERSION = "1.8.0";
+const APP_VERSION = "1.8.1";
 const APP_CHANGELOG = [
+  { version: "1.8.1", notes: "Fixed series whose watched episodes are stored only as a number being shown as 0 watched, and a full browser storage letting an old list overwrite newer progress." },
   { version: "1.8.0", notes: "Series can be marked as Dropped: they leave Continue Watching for their own section and keep their progress. Marking a new episode resumes them." },
   { version: "1.7.0", notes: "TVmaze added as a second source for series: search shows its results next to OMDb's, and listed series that OMDb does not know are matched there automatically." },
   { version: "1.6.0", notes: "Series in progress have their own Continue Watching section, and the lists can be sorted by date added, IMDb rating, personal rating, year, runtime or title." },
@@ -2912,6 +2913,7 @@ const STRINGS = {
     episodesBadge: (n) => `${n} bölüm`,
     removeTitle: "Listeden kaldır",
     alreadyAdded: "Listende ✓",
+    storageFull: "Tarayıcı deposu dolu, liste bu cihaza kaydedilemedi. Sayfayı kapatmadan önce Ayarlar'dan yedekle.",
     sourceLabel: "Kaynak",
     deleteConfirm: (title) => `"${title}" listeden kaldırılsın mı?`,
     deletedToast: (title) => `"${title}" kaldırıldı.`,
@@ -3072,6 +3074,7 @@ const STRINGS = {
     episodesBadge: (n) => `${n} episodes`,
     removeTitle: "Remove from list",
     alreadyAdded: "In your list ✓",
+    storageFull: "Browser storage is full and the list could not be saved on this device. Back up from the settings before closing the page.",
     sourceLabel: "Source",
     deleteConfirm: (title) => `Remove "${title}" from your list?`,
     deletedToast: (title) => `"${title}" removed.`,
@@ -3434,17 +3437,46 @@ function stampUpdatedItems() {
 
 seedUpdatedAtBaseline();
 
+let localSaveFailed = false;
+
+// When storage is full, drops data that can be downloaded again before giving up on the list itself.
+function storeItems(key) {
+  const attempts = [
+    () => {},
+    () => localStorage.removeItem(STORAGE_CACHE)
+  ];
+  for (const makeRoom of attempts) {
+    try {
+      makeRoom();
+      localStorage.setItem(key, JSON.stringify(items));
+      localSaveFailed = false;
+      return true;
+    } catch (err) {
+    }
+  }
+  try {
+    localStorage.setItem(key, JSON.stringify(items.map(({ seasonCache, ...rest }) => rest)));
+    localSaveFailed = false;
+    return true;
+  } catch (err) {
+    if (!localSaveFailed) toast(t("storageFull"), true);
+    localSaveFailed = true;
+    // The stored list is now outdated: without a sync base the next start trusts the cloud copy.
+    localStorage.removeItem(cloudBaseKey());
+    localStorage.removeItem(STORAGE_UNSYNCED);
+    return false;
+  }
+}
+
 function saveItems() {
   ensureItemIds();
   stampUpdatedItems();
   if (guestMode) {
-    try { localStorage.setItem(STORAGE_GUEST_ITEMS, JSON.stringify(items)); } catch (err) {}
+    storeItems(STORAGE_GUEST_ITEMS);
     return;
   }
-  try {
-    localStorage.setItem(STORAGE_ITEMS, JSON.stringify(items));
-    if (!applyingRemoteUpdate) localStorage.setItem(STORAGE_UNSYNCED, "1");
-  } catch (err) {
+  if (storeItems(STORAGE_ITEMS) && !applyingRemoteUpdate) {
+    try { localStorage.setItem(STORAGE_UNSYNCED, "1"); } catch (err) {}
   }
   scheduleGithubSync();
   if (!applyingRemoteUpdate) scheduleCloudSync();
@@ -3492,6 +3524,7 @@ function loadCloudBase() {
 }
 
 function saveCloudBase() {
+  if (localSaveFailed) return;
   try {
     localStorage.setItem(cloudBaseKey(), JSON.stringify(cloudBase));
   } catch (err) {
@@ -3533,10 +3566,7 @@ function persistItemsAfterRemoteChange() {
   items.sort(compareByOrder);
   seedUpdatedAtBaseline();
   applyingRemoteUpdate = true;
-  try {
-    localStorage.setItem(STORAGE_ITEMS, JSON.stringify(items));
-  } catch (err) {
-  }
+  storeItems(STORAGE_ITEMS);
   render(document.getElementById("liveSearch") ? document.getElementById("liveSearch").value : "");
   applyingRemoteUpdate = false;
   saveCloudBase();
@@ -4831,8 +4861,8 @@ function fillGrid(grid, list, emptyText) {
 function buildCard(item) {
     const card = document.createElement("div");
     card.className = "card";
-    const watchedCount = countWatchedEpisodes(item);
-    const badgeCount = watchedCount || item.episodes;
+    const watchedCount = watchedEpisodeTotal(item);
+    const badgeCount = watchedCount;
     const showSkeleton = !item.poster && !item.notFound && !item.custom;
     const showNoPoster = (item.notFound || item.custom) && !item.poster;
 
@@ -5013,6 +5043,28 @@ function countWatchedEpisodes(item) {
   if (item.custom && item.type === "series") return parseInt(item.episodes, 10) || 0;
   if (!item.watchedEpisodes) return 0;
   return Object.values(item.watchedEpisodes).reduce((sum, eps) => sum + eps.length, 0);
+}
+
+// Imported series may only have a watched count, without individual episodes marked.
+function watchedEpisodeTotal(item) {
+  return countWatchedEpisodes(item) || parseInt(item.episodes, 10) || 0;
+}
+
+// Turns a bare count into marks on the first episodes, the way markNextEpisode reads it.
+function expandWatchedCount(item) {
+  if (item.type !== "series" || item.custom || countWatchedEpisodes(item) > 0) return false;
+  let left = parseInt(item.episodes, 10) || 0;
+  if (left === 0) return false;
+  const marks = {};
+  for (let s = 1; s <= (item.totalSeasons || 1) && left > 0; s++) {
+    const cached = item.seasonCache && item.seasonCache[s];
+    if (!cached) return false;
+    marks[s] = cached.map(ep => parseInt(ep.Episode, 10)).filter(n => !isNaN(n)).sort((a, b) => a - b).slice(0, left);
+    left -= marks[s].length;
+  }
+  if (left > 0) return false;
+  item.watchedEpisodes = marks;
+  return true;
 }
 
 function getNextEpisodeLabel(item) {
@@ -6385,6 +6437,7 @@ function refreshActiveDetails(item) {
 
 async function toggleEpisodeWatched(seasonNum, epNum, isWatched) {
   const item = activeEpisodeItem;
+  expandWatchedCount(item);
   if (!item.watchedEpisodes[seasonNum]) item.watchedEpisodes[seasonNum] = [];
   const list = item.watchedEpisodes[seasonNum];
   const idx = list.indexOf(epNum);
@@ -6465,7 +6518,7 @@ function allEarlierSeasonsFullyWatched(item, seasonNum) {
 function updateEpisodeModalFooter() {
   const footer = document.getElementById("episodeModalFooter");
   if (!footer) return;
-  footer.textContent = t("footerWatched")(countWatchedEpisodes(activeEpisodeItem));
+  footer.textContent = t("footerWatched")(watchedEpisodeTotal(activeEpisodeItem));
 }
 
 async function openDetailsModal(item, sourceEl) {
@@ -6522,6 +6575,11 @@ async function openDetailsModal(item, sourceEl) {
     renderSeasonTabs();
     loadSeasonEpisodes(activeSeasonNum);
     await computeSeriesTotalForItem(item);
+    if (expandWatchedCount(item)) {
+      saveItems();
+      render(document.getElementById("liveSearch").value);
+      if (activeEpisodeItem === item) loadSeasonEpisodes(activeSeasonNum);
+    }
     refreshOpenedSeries(item);
   }
 }
