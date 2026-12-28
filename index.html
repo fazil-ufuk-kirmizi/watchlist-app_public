@@ -2760,8 +2760,9 @@
 const API_URL = "https://www.omdbapi.com/";
 const TVMAZE_URL = "https://api.tvmaze.com";
 
-const APP_VERSION = "1.8.2";
+const APP_VERSION = "1.9.0";
 const APP_CHANGELOG = [
+  { version: "1.9.0", notes: "Added a button in the series details that marks every aired episode as watched." },
   { version: "1.8.2", notes: "Fixed series with both a stored watched count and only a few marked episodes showing just the marked ones." },
   { version: "1.8.1", notes: "Fixed series whose watched episodes are stored only as a number being shown as 0 watched, and a full browser storage letting an old list overwrite newer progress." },
   { version: "1.8.0", notes: "Series can be marked as Dropped: they leave Continue Watching for their own section and keep their progress. Marking a new episode resumes them." },
@@ -2914,6 +2915,10 @@ const STRINGS = {
     episodesBadge: (n) => `${n} bölüm`,
     removeTitle: "Listeden kaldır",
     alreadyAdded: "Listende ✓",
+    markAllBtn: "Tüm diziyi izledim",
+    markAllConfirm: (watched, total) => `${total} bölümün ${watched} tanesi işaretli. Kalanlar da izlendi olarak işaretlensin mi?`,
+    markAllFailed: "Bütün sezonlar yüklenemedi, hiçbir bölüm işaretlenmedi. Biraz sonra tekrar dene.",
+    markAllDone: (title, count) => `"${title}": ${count} bölüm izlendi.`,
     storageFull: "Tarayıcı deposu dolu, liste bu cihaza kaydedilemedi. Sayfayı kapatmadan önce Ayarlar'dan yedekle.",
     sourceLabel: "Kaynak",
     deleteConfirm: (title) => `"${title}" listeden kaldırılsın mı?`,
@@ -3075,6 +3080,10 @@ const STRINGS = {
     episodesBadge: (n) => `${n} episodes`,
     removeTitle: "Remove from list",
     alreadyAdded: "In your list ✓",
+    markAllBtn: "I watched the whole series",
+    markAllConfirm: (watched, total) => `${watched} of ${total} episodes are marked. Mark the rest as watched too?`,
+    markAllFailed: "Not all seasons could be loaded, so no episodes were marked. Try again shortly.",
+    markAllDone: (title, count) => `"${title}": ${count} episodes watched.`,
     storageFull: "Browser storage is full and the list could not be saved on this device. Back up from the settings before closing the page.",
     sourceLabel: "Source",
     deleteConfirm: (title) => `Remove "${title}" from your list?`,
@@ -4729,6 +4738,10 @@ function sortList(list, fallback) {
   return list.sort((a, b) => (compare ? compare(a, b) : 0) || fallback(a, b));
 }
 
+function hasAired(episode) {
+  return !(Date.parse(episode.Released) > Date.now());
+}
+
 function isInProgress(item) {
   if (item.type !== "series" || item.status === "towatch" || item.status === "dropped") return false;
   const watched = watchedEpisodeTotal(item);
@@ -4746,7 +4759,7 @@ function isInProgress(item) {
     const done = marked[s] || [];
     const waiting = cached.some(ep => {
       const n = parseInt(ep.Episode, 10);
-      return !isNaN(n) && !done.includes(n) && !(Date.parse(ep.Released) > Date.now());
+      return !isNaN(n) && !done.includes(n) && hasAired(ep);
     });
     if (waiting) return true;
   }
@@ -6440,7 +6453,66 @@ function renderEpisodeRatingChart(episodes, watched) {
   }
 }
 
+function airedEpisodeNumbers(item, season) {
+  return ((item.seasonCache && item.seasonCache[season]) || []).filter(hasAired)
+    .map(ep => parseInt(ep.Episode, 10)).filter(n => !isNaN(n));
+}
+
+function updateMarkAllButton() {
+  const button = document.getElementById("markAllWatched");
+  const item = activeEpisodeItem;
+  if (!button || !item) return;
+  let allWatched = true;
+  for (let s = 1; s <= (item.totalSeasons || 1) && allWatched; s++) {
+    const marks = (item.watchedEpisodes && item.watchedEpisodes[s]) || [];
+    allWatched = !!(item.seasonCache && item.seasonCache[s]) && airedEpisodeNumbers(item, s).every(n => marks.includes(n));
+  }
+  button.style.display = allWatched ? "none" : "";
+}
+
+async function markWholeSeries(item) {
+  const key = itemKey(item);
+  const seasons = item.totalSeasons || 1;
+  const loaded = {};
+  try {
+    for (let s = 1; s <= seasons; s++) {
+      loaded[s] = await ensureSeasonCache(item, s);
+      if (!loaded[s]) throw new Error("season missing");
+    }
+  } catch (err) {
+    toast(t("markAllFailed"), true);
+    return;
+  }
+
+  const aired = Object.keys(loaded).reduce((sum, s) => sum + loaded[s].filter(hasAired).length, 0);
+  const already = watchedEpisodeTotal(item);
+  // Only a partly watched series has progress that a stray tap could wipe out.
+  if (already > 0 && already < aired && !await showConfirm(t("markAllConfirm")(already, aired))) return;
+
+  // Cloud sync may have replaced the object in the meantime.
+  const live = items.find(i => itemKey(i) === key);
+  if (!live) return;
+  live.seasonCache = { ...live.seasonCache, ...loaded };
+  if (!live.watchedEpisodes) live.watchedEpisodes = {};
+  editWatchedEpisodes(live, () => {
+    for (let s = 1; s <= seasons; s++) {
+      const marks = new Set([...(live.watchedEpisodes[s] || []), ...airedEpisodeNumbers(live, s)]);
+      live.watchedEpisodes[s] = [...marks].sort((a, b) => a - b);
+    }
+  });
+  promoteSeriesToWatched(live);
+  saveItems();
+  render(document.getElementById("liveSearch").value);
+  if (activeEpisodeItem === item) {
+    activeEpisodeItem = live;
+    activeDetailsItem = live;
+    refreshActiveDetails(live);
+  }
+  toast(t("markAllDone")(live.title, countWatchedEpisodes(live)));
+}
+
 function updateMarkSeasonCheckbox() {
+  updateMarkAllButton();
   const item = activeEpisodeItem;
   const checkbox = document.getElementById("markSeasonWatched");
   if (!checkbox) return;
@@ -6724,6 +6796,7 @@ function renderDetailsBody(item) {
     <div class="detail-row">
       <h4>${t("episodesSectionTitle")}</h4>
       ${hasOnlineId(item) ? `
+        <button class="next-ep-btn" type="button" id="markAllWatched">${t("markAllBtn")}</button>
         <div class="season-tabs" id="seasonTabs"></div>
         <div class="detail-row episode-chart-wrap">
           <h4>${t("episodeRatingsTitle")}</h4>
@@ -6776,6 +6849,15 @@ function renderDetailsBody(item) {
         b.classList.toggle("active", parseInt(b.dataset.value, 10) <= item.myRating);
       });
       render(document.getElementById("liveSearch").value);
+    });
+  }
+
+  const markAllButton = document.getElementById("markAllWatched");
+  if (markAllButton) {
+    markAllButton.addEventListener("click", async () => {
+      markAllButton.disabled = true;
+      await markWholeSeries(item);
+      markAllButton.disabled = false;
     });
   }
 
