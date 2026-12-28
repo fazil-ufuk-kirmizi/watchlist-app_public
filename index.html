@@ -2760,8 +2760,9 @@
 const API_URL = "https://www.omdbapi.com/";
 const TVMAZE_URL = "https://api.tvmaze.com";
 
-const APP_VERSION = "1.8.1";
+const APP_VERSION = "1.8.2";
 const APP_CHANGELOG = [
+  { version: "1.8.2", notes: "Fixed series with both a stored watched count and only a few marked episodes showing just the marked ones." },
   { version: "1.8.1", notes: "Fixed series whose watched episodes are stored only as a number being shown as 0 watched, and a full browser storage letting an old list overwrite newer progress." },
   { version: "1.8.0", notes: "Series can be marked as Dropped: they leave Continue Watching for their own section and keep their progress. Marking a new episode resumes them." },
   { version: "1.7.0", notes: "TVmaze added as a second source for series: search shows its results next to OMDb's, and listed series that OMDb does not know are matched there automatically." },
@@ -4067,7 +4068,7 @@ function buildWatchlistWorkbookBase64() {
     "İzlenme Tarihi", "Toplam Sezon", "İzlenen Bölüm Sayısı", "IMDb ID", "Kişisel Puan"
   ];
   const rows = items.map(item => {
-    const watchedEpisodeCount = countWatchedEpisodes(item) || parseInt(item.episodes, 10) || 0;
+    const watchedEpisodeCount = watchedEpisodeTotal(item);
     return [
       item.title || "",
       item.type === "series" ? "Dizi" : "Film",
@@ -4730,13 +4731,13 @@ function sortList(list, fallback) {
 
 function isInProgress(item) {
   if (item.type !== "series" || item.status === "towatch" || item.status === "dropped") return false;
-  const watched = countWatchedEpisodes(item) || parseInt(item.episodes, 10) || 0;
+  const watched = watchedEpisodeTotal(item);
   if (watched === 0) return false;
   const total = typeof item.totalEpisodes === "number" ? item.totalEpisodes : 0;
   if (total > 0 && watched >= total) return false;
   if (item.custom || !hasOnlineId(item)) return total > 0;
 
-  const marked = item.watchedEpisodes || {};
+  const marked = marksForWatchedCount(item) || item.watchedEpisodes || {};
   if (!Object.values(marked).some(list => list.length > 0)) return total > 0;
   // A series is only "in progress" while an episode that has already aired is unwatched.
   for (let s = 1; s <= (item.totalSeasons || 1); s++) {
@@ -5045,36 +5046,65 @@ function countWatchedEpisodes(item) {
   return Object.values(item.watchedEpisodes).reduce((sum, eps) => sum + eps.length, 0);
 }
 
-// Imported series may only have a watched count, without individual episodes marked.
+// Imported series may carry a watched count that is higher than the episodes marked one by one.
 function watchedEpisodeTotal(item) {
-  return countWatchedEpisodes(item) || parseInt(item.episodes, 10) || 0;
+  const marked = countWatchedEpisodes(item);
+  const count = parseInt(item.episodes, 10) || 0;
+  if (item.custom || count <= marked) return marked;
+  const total = typeof item.totalEpisodes === "number" ? item.totalEpisodes : 0;
+  return total > 0 ? Math.max(marked, Math.min(count, total)) : count;
 }
 
-// Turns a bare count into marks on the first episodes, the way markNextEpisode reads it.
-function expandWatchedCount(item) {
-  if (item.type !== "series" || item.custom || countWatchedEpisodes(item) > 0) return false;
-  let left = parseInt(item.episodes, 10) || 0;
-  if (left === 0) return false;
-  const marks = {};
+// Marks that match the stored count: the earliest unmarked episodes are taken as watched.
+// Returns null when the marks are already right or a season needed for them is not loaded.
+function marksForWatchedCount(item) {
+  if (item.type !== "series" || item.custom) return null;
+  let left = (parseInt(item.episodes, 10) || 0) - countWatchedEpisodes(item);
+  if (left <= 0) return null;
+  const marks = JSON.parse(JSON.stringify(item.watchedEpisodes || {}));
+  let added = false;
   for (let s = 1; s <= (item.totalSeasons || 1) && left > 0; s++) {
     const cached = item.seasonCache && item.seasonCache[s];
-    if (!cached) return false;
-    marks[s] = cached.map(ep => parseInt(ep.Episode, 10)).filter(n => !isNaN(n)).sort((a, b) => a - b).slice(0, left);
-    left -= marks[s].length;
+    if (!cached) return null;
+    const list = marks[s] || (marks[s] = []);
+    cached.map(ep => parseInt(ep.Episode, 10)).filter(n => !isNaN(n)).sort((x, y) => x - y).forEach(n => {
+      if (left <= 0 || list.includes(n)) return;
+      list.push(n);
+      left--;
+      added = true;
+    });
+    list.sort((x, y) => x - y);
   }
-  if (left > 0) return false;
+  return added ? marks : null;
+}
+
+function expandWatchedCount(item) {
+  const marks = marksForWatchedCount(item);
+  if (!marks) return false;
   item.watchedEpisodes = marks;
   return true;
 }
 
+// Runs an edit of the episode marks and keeps the stored count in step with it.
+function editWatchedEpisodes(item, edit) {
+  expandWatchedCount(item);
+  const markedBefore = countWatchedEpisodes(item);
+  const totalBefore = watchedEpisodeTotal(item);
+  edit();
+  const marked = countWatchedEpisodes(item);
+  item.episodes = totalBefore > markedBefore
+    ? Math.max(marked, totalBefore + marked - markedBefore)
+    : marked;
+}
+
 function getNextEpisodeLabel(item) {
   if (item.type !== "series") return null;
-  const watched = countWatchedEpisodes(item) || parseInt(item.episodes, 10) || 0;
+  const watched = watchedEpisodeTotal(item);
   const total = typeof item.totalEpisodes === "number" ? item.totalEpisodes : 0;
   if (total > 0 && watched >= total) return null;
   if (item.custom) return String(watched + 1);
   if (!hasOnlineId(item)) return null;
-  const marked = item.watchedEpisodes || {};
+  const marked = marksForWatchedCount(item) || item.watchedEpisodes || {};
   const hasMarked = Object.values(marked).some(list => list.length > 0);
   if (!hasMarked && watched > 0) return "";
   const seasons = item.totalSeasons || 1;
@@ -5113,7 +5143,7 @@ async function markNextEpisode(item) {
   } else {
     try {
       const draft = JSON.parse(JSON.stringify(item.watchedEpisodes));
-      let skip = Object.values(draft).some(list => list.length > 0) ? 0 : (parseInt(item.episodes, 10) || 0);
+      let skip = Math.max(0, watchedEpisodeTotal(item) - countWatchedEpisodes(item));
       const seasons = item.totalSeasons || 1;
       let found = null;
       for (let s = 1; s <= seasons && !found; s++) {
@@ -5126,12 +5156,11 @@ async function markNextEpisode(item) {
         for (const ep of cached) {
           const n = parseInt(ep.Episode, 10);
           if (isNaN(n)) continue;
+          if (list.includes(n)) continue;
           if (skip > 0) {
-            if (!list.includes(n)) list.push(n);
+            list.push(n);
             skip--;
-            continue;
-          }
-          if (!list.includes(n)) {
+          } else {
             list.push(n);
             found = { s, n };
             break;
@@ -5144,6 +5173,7 @@ async function markNextEpisode(item) {
         return false;
       }
       item.watchedEpisodes = draft;
+      item.episodes = countWatchedEpisodes(item);
       label = `S${found.s}E${found.n}`;
     } catch (err) {
       toast(t("nextEpisodeFailed"), true);
@@ -5169,7 +5199,7 @@ function updateStats() {
 
   items.forEach(item => {
     if (item.type === "series") {
-      const watchedCount = countWatchedEpisodes(item) || parseInt(item.episodes) || 0;
+      const watchedCount = watchedEpisodeTotal(item);
       totalEpisodes += watchedCount;
       const itemRuntime = item.runtime || 40;
       tvMinutes += watchedCount * itemRuntime;
@@ -5506,7 +5536,7 @@ function triggerDownload(blob, filename) {
 function buildSeriesRows(seriesList) {
   return seriesList.map(item => {
     const isToWatch = item.status === "towatch";
-    const watchedCount = countWatchedEpisodes(item) || parseInt(item.episodes) || 0;
+    const watchedCount = watchedEpisodeTotal(item);
     const totalEpisodes = typeof item.totalEpisodes === "number" ? item.totalEpisodes : "";
     const progress = totalEpisodes ? Math.min(100, Math.round((watchedCount / totalEpisodes) * 100)) : "";
     return [
@@ -6437,16 +6467,18 @@ function refreshActiveDetails(item) {
 
 async function toggleEpisodeWatched(seasonNum, epNum, isWatched) {
   const item = activeEpisodeItem;
-  expandWatchedCount(item);
-  if (!item.watchedEpisodes[seasonNum]) item.watchedEpisodes[seasonNum] = [];
+  if (!item.watchedEpisodes) item.watchedEpisodes = {};
+  editWatchedEpisodes(item, () => {
+    if (!item.watchedEpisodes[seasonNum]) item.watchedEpisodes[seasonNum] = [];
+    const marks = item.watchedEpisodes[seasonNum];
+    const idx = marks.indexOf(epNum);
+    if (isWatched && idx === -1) {
+      marks.push(epNum);
+      item.watchedDate = todayIso();
+    }
+    if (!isWatched && idx !== -1) marks.splice(idx, 1);
+  });
   const list = item.watchedEpisodes[seasonNum];
-  const idx = list.indexOf(epNum);
-
-  if (isWatched && idx === -1) {
-    list.push(epNum);
-    item.watchedDate = todayIso();
-  }
-  if (!isWatched && idx !== -1) list.splice(idx, 1);
 
   const promoted = isWatched && promoteSeriesToWatched(item);
   saveItems();
@@ -6496,6 +6528,8 @@ async function maybeAskAboutEarlierEpisodes(item, seasonNum, epNum) {
       item.watchedEpisodes[s] = item.seasonCache[s].map(ep => parseInt(ep.Episode));
     }
   }
+
+  item.episodes = Math.max(watchedEpisodeTotal(item), countWatchedEpisodes(item));
 
   saveItems();
   if (activeEpisodeItem === item) {
@@ -6749,9 +6783,11 @@ function renderDetailsBody(item) {
   if (seasonCheckbox) {
     seasonCheckbox.addEventListener("change", (e) => {
       const episodes = item.seasonCache[activeSeasonNum] || [];
-      item.watchedEpisodes[activeSeasonNum] = e.target.checked
-        ? episodes.map(ep => parseInt(ep.Episode))
-        : [];
+      editWatchedEpisodes(item, () => {
+        item.watchedEpisodes[activeSeasonNum] = e.target.checked
+          ? episodes.map(ep => parseInt(ep.Episode))
+          : [];
+      });
       if (e.target.checked) item.watchedDate = todayIso();
       const promoted = e.target.checked && promoteSeriesToWatched(item);
       saveItems();
