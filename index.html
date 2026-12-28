@@ -2380,6 +2380,20 @@
       flex-basis: 100%;
     }
 
+    .list-filters {
+      flex-wrap: wrap;
+    }
+
+    .list-filters .search-input-wrap {
+      flex: 1 1 100%;
+    }
+
+    .list-filters select {
+      flex: 1 1 0;
+      min-width: 0;
+      max-width: none;
+    }
+
     .section-title {
       font-size: 20px;
       margin: 32px 0 18px 0;
@@ -2655,12 +2669,13 @@
     </div>
     <div class="control-block">
       <h2 id="labelSearchMine">Listemde Ara</h2>
-      <div class="row">
+      <div class="row list-filters">
         <div class="search-input-wrap">
           <svg class="input-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polygon points="22 3 2 3 10 12.46 10 19 14 21 14 12.46 22 3"></polygon></svg>
           <input type="text" id="liveSearch" placeholder="Listeni filtrele...">
         </div>
         <select id="genreFilter"></select>
+        <select id="sortSelect" aria-label="Sıralama"></select>
       </div>
     </div>
   </div>
@@ -2676,6 +2691,8 @@
 
 <main>
   <h2 class="section-title"><span id="labelSeries">Diziler</span> <span class="count" id="seriesCount">0</span><button class="add-custom-btn" id="addCustomSeriesBtn" type="button">+ Kendim Ekle</button></h2>
+  <h3 class="subsection-title" id="seriesContinuingHeader" data-section="seriesContinuing"><span id="labelSeriesContinuing">Devam Ediyorum</span> <span class="count" id="seriesContinuingCount">0</span><svg class="drawer-chevron" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="9 18 15 12 9 6"></polyline></svg></h3>
+  <div class="grid row-view" id="seriesContinuingGrid"></div>
   <h3 class="subsection-title" id="seriesWatchedHeader" data-section="seriesWatched"><span id="labelSeriesWatched">İzlenenler</span> <span class="count" id="seriesWatchedCount">0</span><svg class="drawer-chevron" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="9 18 15 12 9 6"></polyline></svg></h3>
   <div class="grid row-view" id="seriesWatchedGrid"></div>
   <h3 class="subsection-title" id="seriesToWatchHeader" data-section="seriesToWatch"><span id="labelSeriesToWatch">İzlemek İstiyorum</span> <span class="count" id="seriesToWatchCount">0</span><svg class="drawer-chevron" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="9 18 15 12 9 6"></polyline></svg></h3>
@@ -2718,8 +2735,9 @@
 <script>
 const API_URL = "https://www.omdbapi.com/";
 
-const APP_VERSION = "1.5.0";
+const APP_VERSION = "1.6.0";
 const APP_CHANGELOG = [
+  { version: "1.6.0", notes: "Series in progress have their own Continue Watching section, and the lists can be sorted by date added, IMDb rating, personal rating, year, runtime or title." },
   { version: "1.5.0", notes: "Series data is refreshed periodically so new seasons and episodes appear; GitHub backup now includes a full JSON file that can be restored; watch-later lists show the most recently added titles first." },
   { version: "1.4.0", notes: "Refined Liquid Glass aesthetic, enhanced splash & login experience, password visibility toggle, and improved card visual hierarchy." },
   { version: "1.3.0", notes: "Opening animation added; shown once per session." },
@@ -2768,6 +2786,7 @@ const STORAGE_UNSYNCED = "watchlist.unsynced.v1";
 const STORAGE_CLOUD_BASE = "watchlist.cloudBase.v1";
 const STORAGE_CACHE = "watchlist.omdbCache.v1";
 const STORAGE_APIKEY = "watchlist.userApiKey.v1";
+const STORAGE_SORT = "watchlist.sort.v1";
 const STORAGE_LANG = "watchlist.lang.v1";
 const STORAGE_GH_TOKEN = "watchlist.ghToken.v1";
 const STORAGE_GH_REPO = "watchlist.ghRepo.v1";
@@ -2839,6 +2858,15 @@ const STRINGS = {
     emptySeriesToWatch: "İzlemek istediğin bir dizi yok.",
     emptyMoviesWatched: "İzlediğin bir film yok. Bir filme tıklayıp \"İzledim\" seçerek buraya taşıyabilirsin.",
     emptyMoviesToWatch: "İzlemek istediğin bir film yok.",
+    labelSeriesContinuing: "Devam Ediyorum",
+    sortLabel: "Sıralama",
+    sortRecent: "Son etkinlik",
+    sortAdded: "Son eklenen",
+    sortImdb: "IMDb puanı",
+    sortMine: "Kişisel puanım",
+    sortYear: "Yıl (yeniden eskiye)",
+    sortRuntime: "Süre (kısadan uzuna)",
+    sortTitle: "Ada göre (A-Z)",
     labelSeriesWatched: "İzlenenler",
     labelSeriesToWatch: "İzlemek İstiyorum",
     labelMoviesWatched: "İzlenenler",
@@ -2986,6 +3014,15 @@ const STRINGS = {
     emptySeriesToWatch: "No series on your watchlist yet.",
     emptyMoviesWatched: "No movies watched yet. Click a movie and choose \"Watched\" to move it here.",
     emptyMoviesToWatch: "No movies on your watchlist yet.",
+    labelSeriesContinuing: "Continue Watching",
+    sortLabel: "Sort",
+    sortRecent: "Recent activity",
+    sortAdded: "Date added",
+    sortImdb: "IMDb rating",
+    sortMine: "My rating",
+    sortYear: "Year (newest first)",
+    sortRuntime: "Runtime (shortest first)",
+    sortTitle: "Title (A-Z)",
     labelSeriesWatched: "Watched",
     labelSeriesToWatch: "Want to Watch",
     labelMoviesWatched: "Watched",
@@ -3138,6 +3175,7 @@ function applyLanguage() {
   document.getElementById("labelMovies").textContent = t("labelMovies");
   document.getElementById("addCustomSeriesBtn").textContent = t("addCustomBtn");
   document.getElementById("addCustomMovieBtn").textContent = t("addCustomBtn");
+  document.getElementById("labelSeriesContinuing").textContent = t("labelSeriesContinuing");
   document.getElementById("labelSeriesWatched").textContent = t("labelSeriesWatched");
   document.getElementById("labelSeriesToWatch").textContent = t("labelSeriesToWatch");
   document.getElementById("labelMoviesWatched").textContent = t("labelMoviesWatched");
@@ -3164,6 +3202,7 @@ function applyLanguage() {
   document.getElementById("langBtnTr").classList.toggle("active", currentLang === "tr");
   document.getElementById("langBtnEn").classList.toggle("active", currentLang === "en");
   populateGenreFilter();
+  populateSortSelect();
   render(document.getElementById("liveSearch").value);
   if (activeEpisodeItem) {
     renderSeasonTabs();
@@ -4462,6 +4501,73 @@ function byRecentlyAdded(a, b) {
   return (b.addedAt || 0) - (a.addedAt || 0) || (b.order || 0) - (a.order || 0);
 }
 
+const byNumber = (read, direction) => (a, b) => {
+  const av = parseFloat(read(a));
+  const bv = parseFloat(read(b));
+  const aMissing = !(av > 0);
+  const bMissing = !(bv > 0);
+  // Titles without a value always go last, whichever way the list runs.
+  if (aMissing || bMissing) return aMissing - bMissing;
+  return (av - bv) * direction;
+};
+
+const SORT_OPTIONS = {
+  recent: { label: "sortRecent", compare: null },
+  added: { label: "sortAdded", compare: byRecentlyAdded },
+  imdb: { label: "sortImdb", compare: byNumber(i => i.rating, -1) },
+  mine: { label: "sortMine", compare: byNumber(i => i.myRating, -1) },
+  year: { label: "sortYear", compare: byNumber(i => i.year, -1) },
+  runtime: { label: "sortRuntime", compare: byNumber(i => i.runtime, 1) },
+  title: { label: "sortTitle", compare: (a, b) => a.title.localeCompare(b.title, currentLang) }
+};
+
+let currentSort = localStorage.getItem(STORAGE_SORT);
+if (!Object.keys(SORT_OPTIONS).includes(currentSort)) currentSort = "recent";
+
+function populateSortSelect() {
+  const select = document.getElementById("sortSelect");
+  select.innerHTML = Object.keys(SORT_OPTIONS)
+    .map(key => `<option value="${key}">${t(SORT_OPTIONS[key].label)}</option>`).join("");
+  select.value = currentSort;
+  select.title = t("sortLabel");
+  select.setAttribute("aria-label", t("sortLabel"));
+}
+
+document.getElementById("sortSelect").addEventListener("change", (e) => {
+  currentSort = e.target.value;
+  try { localStorage.setItem(STORAGE_SORT, currentSort); } catch (err) {}
+  render(document.getElementById("liveSearch").value);
+});
+
+function sortList(list, fallback) {
+  const compare = SORT_OPTIONS[currentSort].compare;
+  return list.sort((a, b) => (compare ? compare(a, b) : 0) || fallback(a, b));
+}
+
+function isInProgress(item) {
+  if (item.type !== "series" || item.status === "towatch") return false;
+  const watched = countWatchedEpisodes(item) || parseInt(item.episodes, 10) || 0;
+  if (watched === 0) return false;
+  const total = typeof item.totalEpisodes === "number" ? item.totalEpisodes : 0;
+  if (total > 0 && watched >= total) return false;
+  if (item.custom || !item.imdbID) return total > 0;
+
+  const marked = item.watchedEpisodes || {};
+  if (!Object.values(marked).some(list => list.length > 0)) return total > 0;
+  // A series is only "in progress" while an episode that has already aired is unwatched.
+  for (let s = 1; s <= (item.totalSeasons || 1); s++) {
+    const cached = item.seasonCache && item.seasonCache[s];
+    if (!cached) return true;
+    const done = marked[s] || [];
+    const waiting = cached.some(ep => {
+      const n = parseInt(ep.Episode, 10);
+      return !isNaN(n) && !done.includes(n) && !(Date.parse(ep.Released) > Date.now());
+    });
+    if (waiting) return true;
+  }
+  return false;
+}
+
 function render(filter) {
   populateGenreFilter();
   const genreFilter = document.getElementById("genreFilter").value;
@@ -4478,16 +4584,23 @@ function render(filter) {
   document.getElementById("seriesCount").textContent = seriesList.length;
   document.getElementById("movieCount").textContent = movieList.length;
 
-  const seriesWatched = seriesList.filter(i => i.status !== "towatch").sort(byRecentActivity);
-  const seriesToWatch = seriesList.filter(i => i.status === "towatch").sort(byRecentlyAdded);
-  const moviesWatched = movieList.filter(i => i.status !== "towatch").sort(byRecentActivity);
-  const moviesToWatch = movieList.filter(i => i.status === "towatch").sort(byRecentlyAdded);
+  const seriesContinuing = seriesList.filter(isInProgress).sort(byRecentActivity);
+  const continuing = new Set(seriesContinuing);
+  const seriesWatched = sortList(seriesList.filter(i => i.status !== "towatch" && !continuing.has(i)), byRecentActivity);
+  const seriesToWatch = sortList(seriesList.filter(i => i.status === "towatch"), byRecentlyAdded);
+  const moviesWatched = sortList(movieList.filter(i => i.status !== "towatch"), byRecentActivity);
+  const moviesToWatch = sortList(movieList.filter(i => i.status === "towatch"), byRecentlyAdded);
 
+  document.getElementById("seriesContinuingCount").textContent = seriesContinuing.length;
+  ["seriesContinuingHeader", "seriesContinuingGrid"].forEach(id => {
+    document.getElementById(id).style.display = seriesContinuing.length ? "" : "none";
+  });
   document.getElementById("seriesWatchedCount").textContent = seriesWatched.length;
   document.getElementById("seriesToWatchCount").textContent = seriesToWatch.length;
   document.getElementById("movieWatchedCount").textContent = moviesWatched.length;
   document.getElementById("movieToWatchCount").textContent = moviesToWatch.length;
 
+  fillGrid(document.getElementById("seriesContinuingGrid"), seriesContinuing, "");
   fillGrid(document.getElementById("seriesWatchedGrid"), seriesWatched, t("emptySeriesWatched"));
   fillGrid(document.getElementById("seriesToWatchGrid"), seriesToWatch, t("emptySeriesToWatch"));
   fillGrid(document.getElementById("movieWatchedGrid"), moviesWatched, t("emptyMoviesWatched"));
@@ -5589,7 +5702,7 @@ document.getElementById("genreFilter").addEventListener("change", () => {
   render(document.getElementById("liveSearch").value);
 });
 
-const sectionKeys = ["seriesWatched", "seriesToWatch", "movieWatched", "movieToWatch"];
+const sectionKeys = ["seriesContinuing", "seriesWatched", "seriesToWatch", "movieWatched", "movieToWatch"];
 const expandedSections = {};
 sectionKeys.forEach(key => { expandedSections[key] = false; });
 
