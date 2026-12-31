@@ -176,9 +176,6 @@
   .app-version {
     cursor: help;
   }
-  .chin .deck-toggle {
-    display: none;
-  }
   .power {
     margin-left: auto;
     display: flex;
@@ -460,6 +457,9 @@
   }
   .channel-keys .key:nth-child(n + 4) {
     grid-column: span 3;
+  }
+  .channel-keys .deck-toggle {
+    display: none;
   }
   .key-number {
     display: flex;
@@ -1606,7 +1606,7 @@
       bottom: 0;
       z-index: 1;
       order: 1;
-      grid-template-columns: repeat(5, minmax(0, 1fr));
+      grid-template-columns: repeat(6, minmax(0, 1fr));
       gap: 5px;
       padding: 5px 5px 8px;
       border-radius: 11px;
@@ -1614,6 +1614,19 @@
     .channel-keys .key, .channel-keys .key:nth-child(n + 4) {
       grid-column: auto;
       font-size: 14px;
+    }
+    .channel-keys .key.deck-toggle {
+      display: flex;
+      font-size: 12px;
+    }
+    .deck-toggle svg {
+      width: 14px;
+      height: 11px;
+      color: var(--amber);
+      transition: transform var(--quick);
+    }
+    .deck-toggle[aria-expanded="true"] svg {
+      transform: rotate(180deg);
     }
     .remote-utility {
       grid-template-columns: repeat(2, minmax(0, 118px));
@@ -1642,12 +1655,8 @@
     .chin {
       padding: 0 8px;
     }
-    .chin .deck-toggle {
-      display: inline-flex;
-      margin-left: auto;
-    }
     .power {
-      margin-left: 4px;
+      margin-left: auto;
     }
     .power-label {
       display: none;
@@ -1777,7 +1786,7 @@
       min-height: 38px;
       padding: 4px 9px;
     }
-    .key, .remote-utility .key, .chin .deck-toggle, .settings-save, .guest-btn, .confirm-actions button {
+    .key, .remote-utility .key, .settings-save, .guest-btn, .confirm-actions button {
       min-height: 44px;
     }
     .status-btn, .next-ep-btn, .my-rating-btn, .season-tab, .add-custom-btn {
@@ -1904,6 +1913,9 @@
       grid-template-columns: repeat(6, minmax(0, 1fr));
       gap: 8px 5px;
     }
+    .channel-keys .key.deck-toggle {
+      display: none;
+    }
     .channel-keys .key {
       grid-column: span 2;
     }
@@ -1929,6 +1941,107 @@
     }
     .stats strong {
       font-size: 21px;
+    }
+  }
+</style>
+<style data-module="phone">
+  .stats-toggle, .details-actions {
+    display: none;
+  }
+  @media (max-width: 599px) {
+    .tv {
+      gap: 8px;
+    }
+    .chin, .add-custom-btn, .card .edit-btn, .card .delete-btn {
+      display: none;
+    }
+    .osd {
+      padding-block: 10px 7px;
+    }
+    .stats-toggle {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      width: 100%;
+      min-height: 40px;
+      padding: 0 var(--gutter);
+      border: 0;
+      background: none;
+      color: var(--text);
+      font-size: 13px;
+      text-align: left;
+    }
+    .stats-toggle:focus-visible {
+      outline-offset: -3px;
+    }
+    .stats-toggle svg {
+      width: 12px;
+      height: 12px;
+      color: var(--osd);
+      transition: transform var(--quick);
+    }
+    .stats-toggle[aria-expanded="true"] svg {
+      transform: rotate(180deg);
+    }
+    .stats-summary {
+      margin-left: auto;
+      color: var(--text-dim);
+    }
+    .stats {
+      display: none;
+      padding-block: 2px 12px;
+    }
+    .stats.open {
+      display: grid;
+    }
+    main {
+      padding-top: 6px;
+    }
+    .section-title {
+      margin-bottom: 4px;
+    }
+    .tape-badge {
+      flex-direction: row;
+      gap: 7px;
+    }
+    .status-overlay {
+      gap: 4px;
+      padding: 4px;
+    }
+    .status-option {
+      min-height: 40px;
+    }
+    .details-actions {
+      display: flex;
+      gap: 9px;
+      padding: 10px 16px 13px;
+      border-top: 1px solid var(--line);
+    }
+    .details-actions .key {
+      flex: 1;
+    }
+    .details-actions .key[hidden] {
+      display: none;
+    }
+    .details-actions .key-remove {
+      color: var(--danger);
+    }
+  }
+  @media (max-width: 359px) {
+    .channel-keys {
+      gap: 4px;
+      padding-inline: 3px;
+    }
+    .channel-keys .key-number {
+      gap: 2px;
+      font-size: 10px;
+    }
+    .channel-keys .key-lamp {
+      width: 5px;
+      height: 5px;
+    }
+    .channel-keys .key.deck-toggle {
+      font-size: 11px;
     }
   }
 </style>
@@ -1979,7 +2092,8 @@
     </header>
 
     <div class="screen" id="screen">
-      <div class="stats">
+      <button type="button" class="stats-toggle" id="statsToggle" aria-expanded="false" aria-controls="stats"><span>STATS</span><svg viewBox="0 0 12 12" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="m2 4 4 4 4-4"></path></svg><span class="stats-summary" id="statsSummary"></span></button>
+      <div class="stats" id="stats">
         <div><span id="labelStatTitles">Total Titles</span><strong id="statTitles">0</strong></div>
         <div><span id="labelStatEpisodes">Episodes Watched</span><strong id="statEpisodes">0</strong></div>
         <div><span id="labelStatMovies">Movies Watched</span><strong id="statMovies">0</strong></div>
@@ -2070,6 +2184,8 @@
         <button class="settings-save" id="ghRestore" style="margin-top:8px;">Restore from Backup</button>
         <p id="ghStatus" style="margin:10px 0 0 0;"></p>
       </div>
+      <div class="settings-divider"></div>
+      <p id="menuVersion"></p>
     </div>
 
     <div class="modal-overlay" id="detailsModal">
@@ -2079,6 +2195,10 @@
           <button class="modal-close" id="detailsModalClose" aria-label="Close">&times;</button>
         </div>
         <div class="details-content" id="detailsModalBody"></div>
+        <div class="details-actions">
+          <button type="button" class="key" id="detailsEdit">Edit</button>
+          <button type="button" class="key key-remove" id="detailsRemove">Remove</button>
+        </div>
       </div>
     </div>
 
@@ -2135,12 +2255,13 @@
         <button type="button" class="key" id="fxBtn" aria-pressed="true"><span class="key-lamp" aria-hidden="true"></span>FX</button>
         <button type="button" class="key" id="settingsBtn">Menu</button>
       </div>
-      <nav class="channel-keys" id="channelKeys" aria-label="Channels">
+      <nav class="channel-keys" id="channelKeys" aria-label="Channels and remote">
         <button type="button" class="key" data-channel="all" aria-pressed="true" aria-label="CH 01 ALL, whole watchlist"><span class="key-number"><span class="key-lamp" aria-hidden="true"></span>CH 01</span><span>ALL</span></button>
         <button type="button" class="key" data-channel="movies" aria-pressed="false" aria-label="CH 02 MOV, movies"><span class="key-number"><span class="key-lamp" aria-hidden="true"></span>CH 02</span><span>MOV</span></button>
         <button type="button" class="key" data-channel="series" aria-pressed="false" aria-label="CH 03 TV, series"><span class="key-number"><span class="key-lamp" aria-hidden="true"></span>CH 03</span><span>TV</span></button>
         <button type="button" class="key" data-channel="watched" aria-pressed="false" aria-label="CH 04 DONE, watched"><span class="key-number"><span class="key-lamp" aria-hidden="true"></span>CH 04</span><span>DONE</span></button>
         <button type="button" class="key" data-channel="plan" aria-pressed="false" aria-label="CH 05 PLAN, plan to watch"><span class="key-number"><span class="key-lamp" aria-hidden="true"></span>CH 05</span><span>PLAN</span></button>
+        <button type="button" class="key deck-toggle" id="deckToggle" aria-expanded="false" aria-controls="deck"><svg viewBox="0 0 14 11" fill="none" stroke="currentColor" stroke-width="2.5" aria-hidden="true"><path d="m2 8 5-5 5 5"></path></svg><span id="deckToggleLabel">Remote</span></button>
       </nav>
       <label class="find remote-zone"><span class="find-prompt">FIND &gt;</span><input type="text" id="liveSearch" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" enterkeyhint="search" aria-label="Search my list"></label>
       <div class="remote-zone remote-dials">
@@ -2158,7 +2279,6 @@
   <footer class="chin">
     <h1 id="appTitle">My Watch List</h1>
     <span class="app-version" id="appVersion"></span>
-    <button type="button" class="key deck-toggle" id="deckToggle" aria-expanded="false" aria-controls="deck">Remote</button>
     <span class="power"><span class="power-label">POWER</span><span class="power-led" aria-hidden="true"></span></span>
   </footer>
 </div>
@@ -2167,8 +2287,9 @@
 const API_URL = "https://www.omdbapi.com/";
 const TVMAZE_URL = "https://api.tvmaze.com";
 
-const APP_VERSION = "2.1.0";
+const APP_VERSION = "2.2.0";
 const APP_CHANGELOG = [
+  { version: "2.2.0", notes: "More room for posters on phones: the footer is gone, stats fold away, and Edit and Remove moved into the details view." },
   { version: "2.1.0", notes: "The control panel is now a handheld TV remote, and buttons press down when clicked or tapped." },
   { version: "2.0.2", notes: "Fixed shelf cards growing to almost full screen width in iOS Safari." },
   { version: "2.0.1", notes: "Fixed posters staying zoomed in on touch devices." },
@@ -2192,6 +2313,7 @@ function renderAppVersion() {
   const el = document.getElementById("appVersion");
   if (!el) return;
   el.textContent = "v" + APP_VERSION;
+  document.getElementById("menuVersion").textContent = "Version " + APP_VERSION;
   el.title = APP_CHANGELOG.map(entry => "v" + entry.version + ": " + entry.notes).join("\n");
 }
 
@@ -4312,11 +4434,12 @@ async function setItemStatus(item, status) {
 
 async function removeItem(item) {
   const ok = await showConfirm(t("deleteConfirm")(item.title));
-  if (!ok) return;
+  if (!ok) return false;
   items = items.filter(i => i !== item);
   saveItems();
   render(document.getElementById("liveSearch").value);
   toast(t("deletedToast")(item.title));
+  return true;
 }
 
 function countWatchedEpisodes(item) {
@@ -4489,6 +4612,7 @@ function updateStats() {
   document.getElementById("statMovies").textContent = totalMovies;
   document.getElementById("statTvTime").textContent = formatTime(tvMinutes);
   document.getElementById("statMovieTime").textContent = formatTime(movieMinutes);
+  document.getElementById("statsSummary").textContent = `${totalEpisodes} EP / ${totalMovies} MOV`;
 }
 
 function splitCSVLine(line) {
@@ -5904,6 +6028,7 @@ function updateEpisodeModalFooter() {
 async function openDetailsModal(item, sourceEl) {
   const modal = document.getElementById("detailsModal");
   document.getElementById("detailsModalTitle").textContent = item.title;
+  document.getElementById("detailsEdit").hidden = !item.custom;
 
   activeDetailsItem = item;
   activeEpisodeItem = item.type === "series" ? item : null;
@@ -6168,6 +6293,15 @@ function closeDetailsModal() {
 }
 
 document.getElementById("detailsModalClose").addEventListener("click", closeDetailsModal);
+document.getElementById("detailsEdit").addEventListener("click", () => {
+  if (activeDetailsItem) openCustomModal(activeDetailsItem.type, activeDetailsItem);
+});
+document.getElementById("detailsRemove").addEventListener("click", async () => {
+  if (!activeDetailsItem) return;
+  const key = itemKey(activeDetailsItem);
+  const item = items.find(i => itemKey(i) === key);
+  if (item && await removeItem(item)) closeDetailsModal();
+});
 document.getElementById("detailsModal").addEventListener("click", (e) => {
   if (e.target.id === "detailsModal") closeDetailsModal();
 });
@@ -6363,6 +6497,10 @@ function submitCustomItem() {
     Object.assign(editItem, fields);
     saveItems();
     render(document.getElementById("liveSearch").value);
+    if (activeDetailsItem === editItem) {
+      document.getElementById("detailsModalTitle").textContent = title;
+      renderDetailsBody(editItem);
+    }
     toast(t("customUpdated")(title));
     closeCustomModal();
     return;
@@ -6463,7 +6601,7 @@ fxBtn.addEventListener("click", () => {
 function setDeckOpen(open) {
   deck.classList.toggle("open", open);
   deckToggle.setAttribute("aria-expanded", String(open));
-  deckToggle.textContent = open ? "Close remote" : "Remote";
+  document.getElementById("deckToggleLabel").textContent = open ? "Close" : "Remote";
 }
 
 deckToggle.addEventListener("click", () => setDeckOpen(!deck.classList.contains("open")));
@@ -6580,6 +6718,11 @@ document.addEventListener("pointercancel", () => {
   if (pressTarget) endPress(0);
 });
 document.addEventListener("touchstart", () => {}, { passive: true });
+
+document.getElementById("statsToggle").addEventListener("click", (e) => {
+  const open = document.getElementById("stats").classList.toggle("open");
+  e.currentTarget.setAttribute("aria-expanded", String(open));
+});
 
 const tv = document.getElementById("tv");
 const touchScreen = window.matchMedia("(hover: none)");
