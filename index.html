@@ -568,8 +568,9 @@
   }
   .grid.row-view .card {
     flex: 0 0 var(--card-w);
-    content-visibility: auto;
-    contain-intrinsic-size: auto var(--card-w) auto 400px;
+    width: var(--card-w);
+    min-width: var(--card-w);
+    max-width: var(--card-w);
   }
   .grid-sentinel {
     flex: 0 0 600px;
@@ -594,6 +595,8 @@
     position: relative;
     display: flex;
     flex-direction: column;
+    min-width: 0;
+    overflow: hidden;
     border-radius: 9px;
     background: var(--surface);
     box-shadow: 0 0 0 1px var(--line);
@@ -609,6 +612,7 @@
   }
   .card-media {
     position: relative;
+    width: calc(100% - 14px);
     aspect-ratio: 2 / 3;
     margin: 7px 7px 0;
     overflow: hidden;
@@ -2062,8 +2066,9 @@
 const API_URL = "https://www.omdbapi.com/";
 const TVMAZE_URL = "https://api.tvmaze.com";
 
-const APP_VERSION = "2.0.1";
+const APP_VERSION = "2.0.2";
 const APP_CHANGELOG = [
+  { version: "2.0.2", notes: "Fixed shelf cards growing to almost full screen width in iOS Safari." },
   { version: "2.0.1", notes: "Fixed posters staying zoomed in on touch devices." },
   { version: "2.0.0", notes: "New CRT television interface with channels, an on-screen display and a control panel, tuned for phones. Series can also be exported as CSV. The interface is English only." },
   { version: "1.9.0", notes: "Added a button in the series details that marks every aired episode as watched." },
