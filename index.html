@@ -599,11 +599,8 @@
     box-shadow: 0 0 0 1px var(--line);
     transition: box-shadow var(--quick);
   }
-  .card:has(:focus-visible) {
-    box-shadow: var(--glow-box);
-  }
-  @media (hover: hover) {
-    .card:hover {
+  @media (hover: hover) and (pointer: fine) {
+    .card:hover, .card:has(:focus-visible) {
       box-shadow: var(--glow-box);
     }
     .card:hover .card-media img {
@@ -626,9 +623,6 @@
     height: 100%;
     object-fit: cover;
     transition: transform 240ms ease-out;
-  }
-  .card:has(:focus-visible) .card-media img {
-    transform: scale(1.04);
   }
   .card-open {
     position: absolute;
@@ -2068,8 +2062,9 @@
 const API_URL = "https://www.omdbapi.com/";
 const TVMAZE_URL = "https://api.tvmaze.com";
 
-const APP_VERSION = "2.0.0";
+const APP_VERSION = "2.0.1";
 const APP_CHANGELOG = [
+  { version: "2.0.1", notes: "Fixed posters staying zoomed in on touch devices." },
   { version: "2.0.0", notes: "New CRT television interface with channels, an on-screen display and a control panel, tuned for phones. Series can also be exported as CSV. The interface is English only." },
   { version: "1.9.0", notes: "Added a button in the series details that marks every aired episode as watched." },
   { version: "1.8.2", notes: "Fixed series with both a stored watched count and only a few marked episodes showing just the marked ones." },
