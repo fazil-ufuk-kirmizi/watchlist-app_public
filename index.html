@@ -1293,7 +1293,24 @@
     border-color: var(--danger);
     background: #150b0a;
   }
+  .toast.with-undo {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 14px;
+    padding: 9px 9px 12px 15px;
+    pointer-events: auto;
+  }
+  .toast.with-undo > span {
+    min-width: 0;
+  }
+  .toast .undo-key {
+    flex: none;
+    border-color: #6b4c08;
+    color: var(--amber);
+  }
   .toast.fade-out {
+    pointer-events: none;
     opacity: 0;
     transition: opacity 220ms;
   }
@@ -2023,6 +2040,9 @@
     .details-actions .key[hidden] {
       display: none;
     }
+    .tube:has(#detailsModal.active) .toast-container {
+      bottom: 86px;
+    }
     .details-actions .key-remove {
       color: var(--danger);
     }
@@ -2287,8 +2307,9 @@
 const API_URL = "https://www.omdbapi.com/";
 const TVMAZE_URL = "https://api.tvmaze.com";
 
-const APP_VERSION = "2.2.0";
+const APP_VERSION = "2.3.0";
 const APP_CHANGELOG = [
+  { version: "2.3.0", notes: "Undo for removing a title, changing its status, and marking episodes with Next Ep or Mark All." },
   { version: "2.2.0", notes: "More room for posters on phones: the footer is gone, stats fold away, and Edit and Remove moved into the details view." },
   { version: "2.1.0", notes: "The control panel is now a handheld TV remote, and buttons press down when clicked or tapped." },
   { version: "2.0.2", notes: "Fixed shelf cards growing to almost full screen width in iOS Safari." },
@@ -2452,6 +2473,9 @@ const STRINGS = {
   storageFull: "Browser storage is full and the list could not be saved on this device. Back up from the settings before closing the page.",
   sourceLabel: "Source",
   deleteConfirm: (title) => `Remove "${title}" from your list?`,
+  undoBtn: "Undo",
+  undoneToast: (title) => `Undone: "${title}" is back as it was.`,
+  undoStaleToast: (title) => `"${title}" has changed since then, so nothing was undone.`,
   deletedToast: (title) => `"${title}" removed.`,
   apiSectionTitle: "OMDb API key",
   apiSectionDesc: "A free OMDb key is required for movie search, IMDb ratings and posters (omdbapi.com/apikey.aspx). The key is stored with your account and is available on every device you sign in on.",
@@ -3703,16 +3727,94 @@ function getApiKeys() {
   return userKey ? [userKey] : [];
 }
 
-function toast(message, isError) {
+const UNDO_MS = 8000;
+const UNDO_FIELDS = ["status", "watchedDate", "addedAt", "watchedEpisodes", "episodes"];
+let clearUndo = null;
+
+function toast(message, isError, onUndo) {
   const container = document.getElementById("toastContainer");
   const el = document.createElement("div");
   el.className = "toast" + (isError ? " error" : "");
   el.textContent = message;
-  container.appendChild(el);
-  setTimeout(() => {
+  const close = () => {
     el.classList.add("fade-out");
     setTimeout(() => el.remove(), 250);
-  }, 4200);
+  };
+  if (onUndo) {
+    if (clearUndo) clearUndo();
+    const text = document.createElement("span");
+    text.textContent = message;
+    const button = document.createElement("button");
+    button.type = "button";
+    button.className = "key undo-key";
+    button.textContent = t("undoBtn");
+    el.classList.add("with-undo");
+    el.replaceChildren(text, button);
+    const timer = setTimeout(() => clearUndo(), UNDO_MS);
+    clearUndo = () => {
+      clearTimeout(timer);
+      clearUndo = null;
+      button.disabled = true;
+      close();
+    };
+    button.addEventListener("click", () => {
+      clearUndo();
+      onUndo();
+    });
+  } else {
+    setTimeout(close, 4200);
+  }
+  container.appendChild(el);
+}
+
+function listOwner() {
+  return guestMode ? "guest" : currentUser ? currentUser.uid : "";
+}
+
+function progressOf(item) {
+  const progress = {};
+  UNDO_FIELDS.forEach(field => {
+    if (item[field] !== undefined && item[field] !== null) progress[field] = JSON.parse(JSON.stringify(item[field]));
+  });
+  return progress;
+}
+
+function finishUndo(item) {
+  saveItems();
+  render(document.getElementById("liveSearch").value);
+  if (activeEpisodeItem === item) refreshActiveDetails(item);
+  else if (activeDetailsItem === item) renderDetailsBody(item);
+  toast(t("undoneToast")(item.title));
+}
+
+function toastWithProgressUndo(message, item, before) {
+  const owner = listOwner();
+  const key = itemKey(item);
+  const after = stableStringify(progressOf(item));
+  toast(message, false, () => {
+    const live = items.find(i => itemKey(i) === key);
+    if (owner !== listOwner() || !live || stableStringify(progressOf(live)) !== after) {
+      toast(t("undoStaleToast")(item.title), true);
+      return;
+    }
+    UNDO_FIELDS.forEach(field => { delete live[field]; });
+    Object.assign(live, before);
+    finishUndo(live);
+  });
+}
+
+function toastWithRemovalUndo(message, item, index) {
+  const owner = listOwner();
+  const key = itemKey(item);
+  toast(message, false, () => {
+    if (owner !== listOwner() || items.some(i => itemKey(i) === key)) {
+      toast(t("undoStaleToast")(item.title), true);
+      return;
+    }
+    items.splice(Math.min(index, items.length), 0, item);
+    updatedAtBaseline.delete(item);
+    finishUndo(item);
+  });
 }
 
 const settingsBtn = document.getElementById("settingsBtn");
@@ -4423,22 +4525,24 @@ async function setItemStatus(item, status) {
     watchedDate = await askWatchedDate(item.watchedDate);
     if (!watchedDate) return;
   }
+  const before = progressOf(item);
   item.status = status;
   if (status !== "dropped") item.watchedDate = watchedDate;
   if (status === "towatch") item.addedAt = Date.now();
   saveItems();
   render(document.getElementById("liveSearch").value);
   const toastKey = { watched: "markedWatchedToast", towatch: "markedToWatchToast", dropped: "markedDroppedToast" }[status];
-  toast(t(toastKey)(item.title));
+  toastWithProgressUndo(t(toastKey)(item.title), item, before);
 }
 
 async function removeItem(item) {
   const ok = await showConfirm(t("deleteConfirm")(item.title));
   if (!ok) return false;
+  const index = items.indexOf(item);
   items = items.filter(i => i !== item);
   saveItems();
   render(document.getElementById("liveSearch").value);
-  toast(t("deletedToast")(item.title));
+  toastWithRemovalUndo(t("deletedToast")(item.title), item, index);
   return true;
 }
 
@@ -4527,6 +4631,7 @@ async function ensureSeasonCache(item, season) {
 }
 
 async function markNextEpisode(item) {
+  const before = progressOf(item);
   if (!item.watchedEpisodes) item.watchedEpisodes = {};
   let label;
   if (item.custom) {
@@ -4583,7 +4688,7 @@ async function markNextEpisode(item) {
   saveItems();
   refreshActiveDetails(item);
   render(document.getElementById("liveSearch").value);
-  toast(t("nextEpisodeToast")(item.title, label));
+  toastWithProgressUndo(t("nextEpisodeToast")(item.title, label), item, before);
   return true;
 }
 
@@ -5891,6 +5996,7 @@ async function markWholeSeries(item) {
   const live = items.find(i => itemKey(i) === key);
   if (!live) return;
   live.seasonCache = { ...live.seasonCache, ...loaded };
+  const before = progressOf(live);
   if (!live.watchedEpisodes) live.watchedEpisodes = {};
   editWatchedEpisodes(live, () => {
     for (let s = 1; s <= seasons; s++) {
@@ -5906,7 +6012,7 @@ async function markWholeSeries(item) {
     activeDetailsItem = live;
     refreshActiveDetails(live);
   }
-  toast(t("markAllDone")(live.title, countWatchedEpisodes(live)));
+  toastWithProgressUndo(t("markAllDone")(live.title, countWatchedEpisodes(live)), live, before);
 }
 
 function updateMarkSeasonCheckbox() {
